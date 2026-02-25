@@ -1,0 +1,52 @@
+{
+  "player": {
+    "name": "冒险者",
+    "race": "人类",
+    "class": "战士",
+    "level": 1,
+    "hp": {"current": 50, "max": 50},
+    "mp": {"current": 20, "max": 20},
+    "stats": {
+      "strength": 14,
+      "dexterity": 12,
+      "wisdom": 10
+    },
+    "skills": ["剑术", "格挡"],
+    "traits": []
+  },
+
+  "inventory": {
+    "equipped": {
+      "weapon": {"name": "铁剑", "type": "剑", "base_damage": 8, "tags": []},
+      "armor": {"name": "皮甲", "defense": 3},
+      "accessory": null
+    },
+    "backpack": [
+      {"name": "治疗药水", "quantity": 2, "effect": "恢复15HP", "tags": []},
+      {"name": "火把", "quantity": 3, "effect": "照明", "tags": []}
+    ],
+    "gold": 20
+  },
+
+  "world": {
+    "current_location": "北境废墟外围",
+    "current_chapter": "chapter_1",
+    "time_of_day": "黄昏",
+    "visited_locations": [],
+    "discovered_locations": ["北境废墟"],
+    "active_effects": []
+  },
+
+  "relationships": {},
+
+  "progress": {
+    "checkpoints": {
+      "CP1_北境抉择": {"status": "pending", "result": null, "completed_at": null}
+    },
+    "active_quests": [
+      {"id": "main_1", "name": "探索北境废墟", "stage": "刚到达废墟外围"}
+    ],
+    "story_flags": [],
+    "turn_count": 0
+  }
+}
