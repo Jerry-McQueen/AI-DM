@@ -5,6 +5,7 @@
 
 import os
 import yaml
+from types import SimpleNamespace
 
 
 SCRIPT_DIR = os.path.join(os.path.dirname(__file__), "..", "scripts")
@@ -46,17 +47,27 @@ def _eval_condition(condition: str, game_state: dict) -> bool:
     equipped = game_state.get("inventory", {}).get("equipped", {})
 
     safe_namespace = {
-        "player": player,
+        "player": _to_namespace(player),
         "inventory": inventory_names,
         "equipped": equipped,
         "world": game_state.get("world", {}),
         "story_flags": game_state.get("progress", {}).get("story_flags", []),
         "relationships": game_state.get("relationships", {}),
+        "progress": game_state.get("progress", {}),
     }
     try:
         return bool(eval(condition, {"__builtins__": {}}, safe_namespace))
     except Exception:
         return False
+
+
+def _to_namespace(value):
+    """递归将 dict 转为支持点语法的命名空间。"""
+    if isinstance(value, dict):
+        return SimpleNamespace(**{k: _to_namespace(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return [_to_namespace(v) for v in value]
+    return value
 
 
 def resolve_npc_attitude(npc_name: str, npc_data: dict, game_state: dict) -> tuple[str, str]:

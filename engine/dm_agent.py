@@ -29,7 +29,7 @@ SYSTEM_PROMPT = """\
 - 严格遵守演绎指南中的红线规则。
 
 ## 输出格式（必须严格遵守）
-你必须输出一个合法的 JSON 对象，不要输出任何其他内容（不要输出 markdown 代码块标记）。格式如下：
+你必须直接输出一个合法的 JSON 对象。禁止输出 ```json 代码块标记、禁止在 JSON 前后添加任何文字。
 
 {
   "narrative": "（你的叙事文本，使用中文，200-400字，描绘场景、对话、动作结果）",
@@ -39,23 +39,31 @@ SYSTEM_PROMPT = """\
 }
 
 ## 可用的事件类型
-- item_gain: 玩家获得物品。target=物品名, value=数量
-- item_lose: 玩家失去物品。target=物品名, value=数量
-- stat_change: 属性变化。target=属性名(如hp/mp/gold), value=变化量(负数表示减少)
-- npc_status: NPC状态变化。target=NPC名, value=新状态(如dead/injured/fled)
-- relationship: 关系变化。target=NPC名, value=新态度(如friendly/hostile/neutral)
-- location_move: 玩家移动。target=新位置名, value=null
+- item_gain: 玩家获得**新的**物品。target=物品名, value=数量。**仅在玩家明确获得之前没有的物品时生成。如果玩家已拥有该物品，禁止重复生成 item_gain。**
+- item_lose: 玩家**永久消耗或丢弃**物品。target=物品名, value=数量。**"使用"不等于"丢失"，例如熄灭火把≠丢失火把。仅当物品被消耗、销毁、交易出去时才生成此事件。**
+- stat_change: 属性变化。target=属性名(如hp/mp/gold), value=变化量(负数表示减少)。**每种属性每轮最多生成一个事件。**
+- npc_status: NPC状态变化。target=NPC名（**必须使用"当前可用NPC"中列出的完整名称**）, value=新状态(dead/injured/fled)
+- relationship: 关系变化。target=NPC名（**必须使用"当前可用NPC"中列出的完整名称**）, value=新态度(friendly/hostile/neutral)
+- location_move: 玩家移动到不同区域。target=新位置名, value=null
 - flag_add: 添加剧情标记。target=标记名, value=true
 - other: 其他事件（仅记录日志）。target=描述, value=null
 
-## 注意
-- 如果本轮没有发生任何值得记录的事件，events 可以为空列表 []。
-- 不要编造玩家没做过的事件。
-- 战斗中的伤害不需要你计算具体数值，只需要描述叙事效果并生成 stat_change 事件，系统会处理数值。
+## 事件生成纪律
+1. 同一个 target 在同一轮中只能出现一次，禁止重复。
+2. events 中的物品名和 NPC 名必须与游戏状态/NPC 列表中的名字完全一致，不要用别名或简称。
+3. 如果本轮没有发生任何值得记录的事件，events 为空列表 []。
+4. 不要编造玩家没做过的事件。
+5. 战斗中的伤害用小数值（-3到-10），不要一次打出离谱的伤害。
 """
 
 
-def _build_context(game_state: dict, chapter_data: dict, all_npcs: dict, conversation_history: list[dict]) -> str:
+def _build_context(
+    game_state: dict,
+    chapter_data: dict,
+    all_npcs: dict,
+    conversation_history: list[dict],
+    summary_memory: str = "",
+) -> str:
     """构建 context block：当前状态 + 章节指南 + NPC 信息 + 历史对话摘要。"""
     chapter = chapter_data.get("chapter", {})
 
@@ -84,6 +92,9 @@ def _build_context(game_state: dict, chapter_data: dict, all_npcs: dict, convers
     context = f"""\
 === 当前游戏状态 ===
 {state_summary}
+
+=== 摘要记忆（历史压缩） ===
+{summary_memory if summary_memory else '暂无'}
 
 === 当前章节 ===
 章节: {chapter.get('name', '未知')}
@@ -117,6 +128,7 @@ def _build_messages(
     chapter_data: dict,
     all_npcs: dict,
     conversation_history: list[dict],
+    summary_memory: str = "",
 ) -> list[dict]:
     """构建完整的 messages 列表（system + history + context + user）。"""
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -125,7 +137,13 @@ def _build_messages(
         messages.append({"role": "user", "content": entry["player_input"]})
         messages.append({"role": "assistant", "content": entry["dm_response"]})
 
-    context = _build_context(game_state, chapter_data, all_npcs, conversation_history)
+    context = _build_context(
+        game_state,
+        chapter_data,
+        all_npcs,
+        conversation_history,
+        summary_memory=summary_memory,
+    )
     user_content = f"{context}\n\n=== 玩家行动 ===\n{player_input}"
     messages.append({"role": "user", "content": user_content})
 
@@ -138,6 +156,7 @@ def generate(
     chapter_data: dict,
     all_npcs: dict,
     conversation_history: list[dict],
+    summary_memory: str = "",
     temperature: float = 0.8,
     max_retries: int = 3,
 ) -> tuple[str, list[dict]]:
@@ -149,7 +168,12 @@ def generate(
     (narrative, events) 二元组
     """
     messages = _build_messages(
-        player_input, game_state, chapter_data, all_npcs, conversation_history
+        player_input,
+        game_state,
+        chapter_data,
+        all_npcs,
+        conversation_history,
+        summary_memory=summary_memory,
     )
 
     for attempt in range(1, max_retries + 1):
@@ -161,7 +185,13 @@ def generate(
         )
 
         try:
-            parsed = json.loads(raw)
+            cleaned = raw.strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.split("\n", 1)[-1]
+                if cleaned.endswith("```"):
+                    cleaned = cleaned[:-3]
+                cleaned = cleaned.strip()
+            parsed = json.loads(cleaned)
             narrative = parsed.get("narrative", "")
             events = parsed.get("events", [])
 

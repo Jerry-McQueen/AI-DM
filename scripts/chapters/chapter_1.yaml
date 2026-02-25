@@ -35,8 +35,8 @@ checkpoint:
 
   trigger:
     hard_conditions:
-      - "'探索废墟深处' in story_flags"
-    soft_condition: "玩家是否发现了古堡地下室的密道入口"
+      - "progress.get('turn_count', 0) >= 6"
+    soft_condition: "玩家是否已进入废墟内部或与废墟中的NPC/敌人交互过"
 
   states:
     EXPLORED: "深入探索密道，发现了古老的线索"
@@ -50,6 +50,12 @@ checkpoint:
     EXPLORED: "获得关于暗影王冠的第一条线索，解锁chapter_2"
     FOUGHT: "击败哥布林首领，从其身上获得神秘地图碎片，解锁chapter_2"
     RETREATED: "未获得线索，但在废墟外遇到老猎人提供了替代信息，解锁chapter_2"
+
+  next_chapter:
+    EXPLORED: "chapter_2"
+    FOUGHT: "chapter_2"
+    RETREATED: "chapter_2"
+    OTHER: null
 
   critical_items: []
   critical_npcs: []

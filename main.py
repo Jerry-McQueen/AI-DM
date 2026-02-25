@@ -5,7 +5,6 @@ AI Dungeon Master — 主程序入口。
 
 import os
 import sys
-import json
 import yaml
 
 # 让所有模块都能正确导入
@@ -30,7 +29,9 @@ from engine.game_state import (
 )
 from engine.script_loader import load_story, load_chapter, load_npcs
 from engine.dm_agent import generate
-from engine.event_processor import process_events
+from engine.event_processor import process_events, register_known_npcs
+from engine.memory_manager import MemoryManager
+from engine.checkpoint import maybe_trigger_checkpoint
 
 
 def load_config() -> dict:
@@ -76,34 +77,49 @@ def main():
 
     config = load_config()
     temperature = config.get("llm", {}).get("temperature", 0.8)
+    checkpoint_temperature = config.get("llm", {}).get("temperature_checkpoint", 0.2)
     max_memory_turns = config.get("game", {}).get("short_term_memory_turns", 10)
+    checkpoint_conf_threshold = config.get("game", {}).get("checkpoint_confidence_threshold", 0.6)
     max_retries = config.get("game", {}).get("max_retries", 3)
+    summary_trigger_turns = config.get("memory", {}).get("summary_trigger_turns", 8)
+    summary_min_turns = config.get("memory", {}).get("summary_min_turns", 4)
+    summary_context_items = config.get("memory", {}).get("summary_context_items", 3)
+    memory_dir = config.get("paths", {}).get("memory_dir", "data/memory")
 
     # 加载剧本数据
     story_data = load_story()
     all_npcs = load_npcs()
+    register_known_npcs(set(all_npcs.keys()))
 
     # 初始化或加载游戏状态
     save_path = os.path.join(PROJECT_DIR, "data", "save_game.json")
+    memory_file = os.path.join(PROJECT_DIR, memory_dir, "session_memory.json")
+    memory_manager = MemoryManager(
+        memory_file=memory_file,
+        max_short_term_turns=max_memory_turns,
+        summary_trigger_turns=summary_trigger_turns,
+        summary_min_turns=summary_min_turns,
+    )
+
     if has_save(save_path):
         print("[系统] 发现已有存档，是否继续？(y/n): ", end="")
         choice = input().strip().lower()
         if choice == "y":
             game_state = load_game_state(save_path)
+            memory_manager.load()
             print("[系统] 存档加载成功。")
         else:
             game_state = new_game()
+            memory_manager.reset()
             print("[系统] 开始新游戏。")
     else:
         game_state = new_game()
+        memory_manager.reset()
         print("[系统] 开始新游戏。")
 
     # 加载当前章节
     current_chapter = game_state["world"]["current_chapter"]
     chapter_data = load_chapter(current_chapter)
-
-    # 对话历史（即时记忆）
-    conversation_history: list[dict] = []
 
     # 打印开场描述
     chapter_info = chapter_data.get("chapter", {})
@@ -118,6 +134,7 @@ def main():
 
     # 保存初始状态
     save_game_state(game_state, save_path)
+    memory_manager.save()
 
     # 主游戏循环
     while True:
@@ -126,9 +143,17 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print("\n[系统] 游戏中断，正在保存...")
             save_game_state(game_state, save_path)
+            memory_manager.save()
             break
+        except (UnicodeDecodeError, OSError):
+            print("[系统] 输入包含无法解析的字符，请重新输入。")
+            continue
 
-        if not player_input:
+        if not player_input or len(player_input) < 2:
+            continue
+
+        player_input = player_input.replace("🎮 你的行动 >", "").replace("🎮 你的行动 > ", "").strip()
+        if not player_input or len(player_input) < 2:
             continue
 
         # 特殊命令
@@ -136,6 +161,7 @@ def main():
             cmd = player_input.lower()
             if cmd == "/quit":
                 save_game_state(game_state, save_path)
+                memory_manager.save()
                 print("[系统] 游戏已保存。再见，冒险者！")
                 break
             elif cmd == "/state":
@@ -143,6 +169,7 @@ def main():
                 continue
             elif cmd == "/save":
                 save_game_state(game_state, save_path)
+                memory_manager.save()
                 print("[系统] 游戏已保存。")
                 continue
             elif cmd == "/help":
@@ -152,7 +179,7 @@ def main():
                 print("  /help  - 显示帮助")
                 continue
             elif cmd == "/history":
-                for i, entry in enumerate(conversation_history):
+                for i, entry in enumerate(memory_manager.get_short_term()):
                     print(f"  [{i+1}] 玩家: {entry['player_input'][:50]}...")
                 continue
             else:
@@ -167,7 +194,8 @@ def main():
             game_state=game_state,
             chapter_data=chapter_data,
             all_npcs=all_npcs,
-            conversation_history=conversation_history,
+            conversation_history=memory_manager.get_short_term(),
+            summary_memory=memory_manager.get_summary_text(summary_context_items),
             temperature=temperature,
             max_retries=max_retries,
         )
@@ -179,7 +207,8 @@ def main():
                 game_state=game_state,
                 chapter_data=chapter_data,
                 all_npcs=all_npcs,
-                conversation_history=conversation_history,
+                conversation_history=memory_manager.get_short_term(),
+                summary_memory=memory_manager.get_summary_text(summary_context_items),
                 temperature=max(0.3, temperature - 0.3),
                 max_retries=max_retries,
             )
@@ -194,19 +223,42 @@ def main():
         else:
             game_state["progress"]["turn_count"] += 1
 
+        # checkpoint 判定与章节分流
+        pending_history = memory_manager.get_short_term() + [
+            {"player_input": player_input, "dm_response": narrative}
+        ]
+        game_state, cp_result = maybe_trigger_checkpoint(
+            game_state=game_state,
+            chapter_data=chapter_data,
+            recent_history=pending_history,
+            summary_text=memory_manager.get_summary_text(summary_context_items),
+            confidence_threshold=checkpoint_conf_threshold,
+            temperature=checkpoint_temperature,
+        )
+        original_narrative = narrative
+        if cp_result:
+            print(
+                f"[Checkpoint] {cp_result['checkpoint_id']} -> {cp_result['state']} "
+                f"(confidence={cp_result['confidence']:.2f})"
+            )
+            if cp_result.get("consequence"):
+                narrative = f"{narrative}\n\n【剧情推进】{cp_result['consequence']}"
+            if cp_result.get("next_chapter"):
+                chapter_data = load_chapter(cp_result["next_chapter"])
+
         # 输出叙事
         print_narrative(narrative)
 
-        # 更新对话历史（即时记忆，保留最近 N 轮）
-        conversation_history.append({
-            "player_input": player_input,
-            "dm_response": narrative,
-        })
-        if len(conversation_history) > max_memory_turns:
-            conversation_history = conversation_history[-max_memory_turns:]
+        # 更新记忆（即时记忆 + 定期摘要压缩）
+        memory_manager.add_turn(player_input=player_input, dm_response=original_narrative)
+        if memory_manager.should_compress(game_state["progress"]["turn_count"]):
+            compressed = memory_manager.compress_recent(use_llm=True)
+            if compressed:
+                print("[记忆] 已压缩历史记忆。")
 
         # 自动保存
         save_game_state(game_state, save_path)
+        memory_manager.save()
 
 
 if __name__ == "__main__":
