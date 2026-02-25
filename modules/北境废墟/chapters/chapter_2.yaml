@@ -1,0 +1,34 @@
+# Chapter 2: 暗道深处（占位剧本）
+
+chapter:
+  id: "chapter_2"
+  name: "暗道深处"
+  setting: "废墟地下的古老密道，石壁上刻满了褪色的符文，空气潮湿而冰冷。火把的光芒只能照亮前方数步之遥。"
+  atmosphere: "幽暗、神秘、压迫感极强"
+  time_of_day: "不明（地下无日光）"
+
+  dm_notes: >
+    这是第二章，玩家已经完成了北境废墟的初步探索。
+    根据 Chapter 1 的 checkpoint 结果，玩家可能通过探索/战斗/撤退三种方式来到这里。
+    本章的核心是深入地下密道，发现更多关于暗影王冠的线索。
+    节奏可以适当加快，引入更多的谜题和叙事。
+    地下环境应强调资源紧张（火把有限、视线受限）。
+
+  allowed_freedom: "MEDIUM"
+
+  guardrails:
+    - "不要让玩家直接找到暗影王冠"
+    - "不要出现超过5个敌人的战斗"
+    - "地下环境中不应出现大型生物（空间限制）"
+
+  redline_keywords: ["暗影王冠在", "王冠的位置是", "最终boss"]
+
+  npc_pool:
+    - name: "哥布林首领"
+      role: "废墟地下的哥布林头目，拥有一块神秘的地图碎片"
+      importance: "MEDIUM"
+    - name: "老猎人巴尔德"
+      role: "废墟附近的独居猎人，知道一些古堡的传说"
+      importance: "LOW"
+
+# 暂无 Checkpoint（后续补充 Chapter 3 时再加）

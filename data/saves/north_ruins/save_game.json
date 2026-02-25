@@ -5,11 +5,11 @@
     "class": "战士",
     "level": 1,
     "hp": {
-      "current": 50,
+      "current": 43,
       "max": 50
     },
     "mp": {
-      "current": 20,
+      "current": 18,
       "max": 20
     },
     "stats": {
@@ -40,7 +40,7 @@
     "backpack": [
       {
         "name": "治疗药水",
-        "quantity": 2,
+        "quantity": 1,
         "effect": "恢复15HP",
         "tags": []
       },
@@ -49,27 +49,47 @@
         "quantity": 3,
         "effect": "照明",
         "tags": []
+      },
+      {
+        "name": "羊皮纸地图",
+        "quantity": 1,
+        "effect": "",
+        "tags": []
+      },
+      {
+        "name": "地图碎片",
+        "quantity": 1,
+        "effect": "",
+        "tags": []
       }
     ],
-    "gold": 20
+    "gold": 15
   },
   "world": {
-    "current_location": "北境废墟外围",
-    "current_chapter": "chapter_1",
+    "current_location": "北境废墟",
+    "current_chapter": "chapter_2",
     "time_of_day": "黄昏",
-    "visited_locations": [],
+    "visited_locations": [
+      "北境废墟外围",
+      "附近村庄"
+    ],
     "discovered_locations": [
-      "北境废墟"
+      "北境废墟",
+      "附近村庄"
     ],
     "active_effects": []
   },
-  "relationships": {},
+  "relationships": {
+    "哥布林首领": {
+      "status": "dead"
+    }
+  },
   "progress": {
     "checkpoints": {
       "CP1_北境抉择": {
-        "status": "pending",
-        "result": null,
-        "completed_at": null
+        "status": "completed",
+        "result": "EXPLORED",
+        "completed_at": "2026-02-25T22:04:32"
       }
     },
     "active_quests": [
@@ -79,7 +99,9 @@
         "stage": "刚到达废墟外围"
       }
     ],
-    "story_flags": [],
-    "turn_count": 0
+    "story_flags": [
+      "checkpoint:CP1_北境抉择:EXPLORED"
+    ],
+    "turn_count": 23
   }
 }

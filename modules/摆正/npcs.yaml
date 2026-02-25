@@ -1,0 +1,48 @@
+npcs:
+  叙述者小女孩:
+    role: "日记作者，不可靠叙述者，精神分裂患者"
+    base_attitude: "neutral"
+    importance: "HIGH"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "她的叙述永远经过童话滤镜处理，不可信"
+
+  爸爸:
+    role: "父亲，精神连接机器发明者，与吉姆叔叔为同一人（同一身体的两个人格）"
+    base_attitude: "protective"
+    importance: "HIGH"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "善良但被暴虐人格侵蚀，间歇性清醒时试图留线索"
+
+  吉姆叔叔:
+    role: "爸爸的第二人格/执行接口，被叙事塑造为外来疯狂科学家"
+    base_attitude: "menacing"
+    importance: "HIGH"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "与爸爸从不同时出现。实为同一身体"
+
+  妈妈:
+    role: "母亲，后被意识转移到白狗体内"
+    base_attitude: "passive"
+    importance: "MEDIUM"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "Day3开始被驯化，Day4已遇害"
+
+  弟弟:
+    role: "幼弟，后也被意识转移"
+    base_attitude: "innocent"
+    importance: "MEDIUM"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "Day4开始被规训"
+
+  大白狗:
+    role: "原罪受害者，也是意识容器的符号"
+    base_attitude: "neutral"
+    importance: "HIGH"
+    chapter: "all"
+    attitude_rules: []
+    dm_note: "既是最初被杀的狗，也代表所有后续承载意识的白狗"

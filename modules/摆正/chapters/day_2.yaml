@@ -1,0 +1,78 @@
+chapter:
+  id: "day_2"
+  name: "Day 2：地下室层"
+  access_level: 2
+
+  soup_text: |
+    （读固定童话模板）
+    爸爸今天去镇上办事，屋子里只剩我、弟弟、妈妈、和吉姆叔叔。
+    吉姆叔叔把地下室的门打开一条缝，像打开一本不该看的书。他戴着橡胶手套，动作很慢，很礼貌。
+    地下室里传来一声短促的嗡鸣，像把一口气吞回去。线头轻轻碰了一下，又安静下来。
+    吉姆叔叔今天又带来一条白狗，比原来那只小一点，眼睛很温顺。
+    爸爸说：“它会成为家人。”
+    我听见地下室传来机器声，还有狗叫，然后安静了。
+    门缝里有一股很淡的腥气，像铁被水泡过。地下室台阶的边缘有一滴暗红，已经干到发黑，像被人用指腹抹过一遍又抹不干净。
+    他把一把钥匙放在第二格抽屉的左后角，还用布盖住。我不该知道，但我知道。
+    门上多了一张纸：“不要喂食。不要直视。” 右下角有个小小的“J”。
+    那行字的笔迹，和爸爸在厨房账本上写“面粉”时的笔迹一模一样——同样硬的转角，同样像在压住情绪。
+    妈妈说她要去教会帮忙，很晚才回。
+    我把她的杯子摆好，杯口朝外，因为她喜欢那样。
+    大白狗趴在那把椅子下面，不让人把椅子推回去。铃声响了一下就停了，像有人提醒我：别动。
+
+  npc_summary: |
+    当前涉及角色：爸爸、吉姆叔叔、妈妈、弟弟、大白狗。核心线索为地下室装置、J 署名规则纸、爸爸与吉姆的出场互斥。
+
+  answer_rules:
+    can_answer:
+      - id: "d2_never_together"
+        pattern: "爸爸.*吉姆.*同时|吉姆.*爸爸.*同时|从不同时"
+        answer: "是"
+        explanation: "爸爸与吉姆叔叔从不同时出现"
+      - id: "d2_machine_running"
+        pattern: "地下室.*装置|地下室.*运行|机器.*运行"
+        answer: "是"
+        explanation: "地下室装置在运行"
+      - id: "d2_rules_important"
+        pattern: "不要喂食|不要直视|规则.*重要"
+        answer: "是"
+        explanation: "规则是关键线索"
+      - id: "d2_should_not_know"
+        pattern: "不该知道|不可能知道"
+        answer: "是"
+        explanation: "叙述者出现越权视角"
+      - id: "d2_new_dog"
+        pattern: "吉姆.*带.*白狗|新白狗"
+        answer: "是"
+        explanation: "吉姆带来新白狗"
+
+    cannot_answer:
+      - id: "d2_block_identity"
+        pattern: "爸爸.*就是.*吉姆|吉姆.*就是.*爸爸"
+        reason: "权限不足"
+      - id: "d2_block_rule_target"
+        pattern: "不要喂食.*谁|不要直视.*谁|规则.*针对"
+        reason: "权限不足"
+      - id: "d2_block_motive"
+        pattern: "吉姆.*动机|为什么.*吉姆"
+        reason: "权限不足"
+      - id: "d2_block_transfer"
+        pattern: "意识转移|灵魂转移|转移意识"
+        reason: "权限不足"
+
+  gates:
+    - id: "gate_d2_1"
+      semantic_target: "爸爸与吉姆叔叔是否从未同时出现"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d2_2"
+      semantic_target: "叙述者是否知道了她不可能知道的细节"
+      expected_answer: "是"
+      required: true
+
+  transition:
+    ask_continue: true
+    continue_prompt: "是否继续深入？"
+    next_chapter: "day_3"
+    transition_text: |
+      系统：访问权限 +1（驯化层）
+      雾不是白的，是灰的。走廊尽头的墙皮像泡过盐水，轻轻一碰就掉粉。你们隐约闻到橡胶味，像手套被搓热后留下的气息。

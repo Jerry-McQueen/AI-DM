@@ -1,6 +1,6 @@
 """
 AI Dungeon Master — 主程序入口。
-命令行对话循环：加载剧本 → 初始化状态 → 玩家输入 → DM 生成 → 事件处理 → 循环。
+根据模组 manifest 中的 game_mode 分发到 RPG 或海龟汤流程。
 """
 
 import os
@@ -10,6 +10,7 @@ import yaml
 # 让所有模块都能正确导入
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, PROJECT_DIR)
+
 
 # 从 .env 文件加载环境变量（简易实现，不依赖 python-dotenv）
 def _load_dotenv():
@@ -22,18 +23,28 @@ def _load_dotenv():
                     key, _, value = line.partition("=")
                     os.environ.setdefault(key.strip(), value.strip())
 
+
 _load_dotenv()
 
 from engine.game_state import (
-    load_game_state, save_game_state, new_game, has_save, format_state_summary,
+    load_game_state,
+    save_game_state,
+    new_game,
+    has_save,
+    format_state_summary,
 )
 from engine.script_loader import (
-    set_active_module, load_manifest, load_story, load_chapter, load_npcs,
+    set_active_module,
+    load_manifest,
+    load_story,
+    load_chapter,
+    load_npcs,
 )
 from engine.dm_agent import generate
 from engine.event_processor import process_events, register_known_npcs
 from engine.memory_manager import MemoryManager
 from engine.checkpoint import maybe_trigger_checkpoint
+from engine.turtle_soup_loop import run_lateral_thinking
 
 
 def load_config() -> dict:
@@ -52,21 +63,34 @@ def check_redlines(narrative: str, chapter_data: dict) -> bool:
     return True
 
 
-def print_banner():
+def print_banner(game_mode: str, module_name: str) -> None:
     print("=" * 60)
-    print("       ⚔  AI Dungeon Master  ⚔")
+    if game_mode == "lateral_thinking":
+        print(f"       🐢  海龟汤：{module_name}  🐢")
+    else:
+        print("       ⚔  AI Dungeon Master  ⚔")
     print("=" * 60)
-    print("  输入你的行动来探索这个世界。")
-    print("  特殊命令:")
-    print("    /quit   - 退出游戏")
-    print("    /state  - 查看当前状态")
-    print("    /save   - 手动保存")
-    print("    /help   - 显示帮助")
+    if game_mode == "lateral_thinking":
+        print("  提出问题来推理真相。")
+        print("  特殊命令:")
+        print("    /quit   - 退出游戏")
+        print("    /save   - 手动保存")
+        print("    /gates  - 查看 Gate 解锁进度")
+        print("    /help   - 显示帮助")
+    else:
+        print("  输入你的行动来探索这个世界。")
+        print("  特殊命令:")
+        print("    /quit    - 退出游戏")
+        print("    /new     - 重新开始")
+        print("    /state   - 查看当前状态")
+        print("    /save    - 手动保存")
+        print("    /history - 查看近期对话")
+        print("    /help    - 显示帮助")
     print("=" * 60)
     print()
 
 
-def print_narrative(text: str):
+def print_narrative(text: str) -> None:
     print()
     print("-" * 50)
     print(text)
@@ -74,10 +98,18 @@ def print_narrative(text: str):
     print()
 
 
-def main():
-    print_banner()
+def _run_rpg(
+    config: dict,
+    manifest: dict,
+    story_data: dict,
+    all_npcs: dict,
+    save_path: str,
+    memory_file: str,
+) -> None:
+    """运行现有 RPG 模式主循环。"""
+    module_info = manifest.get("module", {})
+    entry_chapter = module_info.get("entry_chapter", "chapter_1")
 
-    config = load_config()
     temperature = config.get("llm", {}).get("temperature", 0.8)
     checkpoint_temperature = config.get("llm", {}).get("temperature_checkpoint", 0.2)
     max_memory_turns = config.get("game", {}).get("short_term_memory_turns", 10)
@@ -86,28 +118,7 @@ def main():
     summary_trigger_turns = config.get("memory", {}).get("summary_trigger_turns", 8)
     summary_min_turns = config.get("memory", {}).get("summary_min_turns", 4)
     summary_context_items = config.get("memory", {}).get("summary_context_items", 3)
-    active_module = config.get("active_module", "北境废墟")
 
-    # 解析当前模组
-    module_dir = os.path.join(PROJECT_DIR, "modules", active_module)
-    if not os.path.isdir(module_dir):
-        raise RuntimeError(f"模组目录不存在: {module_dir}")
-
-    set_active_module(module_dir)
-    manifest = load_manifest(module_dir)
-    module_info = manifest.get("module", {})
-    module_id = module_info.get("id", active_module)
-    entry_chapter = module_info.get("entry_chapter", "chapter_1")
-
-    # 加载剧本数据
-    story_data = load_story()
-    all_npcs = load_npcs()
-    register_known_npcs(set(all_npcs.keys()))
-
-    # 初始化或加载游戏状态
-    save_root = os.path.join(PROJECT_DIR, "data", "saves", module_id)
-    save_path = os.path.join(save_root, "save_game.json")
-    memory_file = os.path.join(save_root, "session_memory.json")
     memory_manager = MemoryManager(
         memory_file=memory_file,
         max_short_term_turns=max_memory_turns,
@@ -194,11 +205,36 @@ def main():
                 memory_manager.save()
                 print("[系统] 游戏已保存。")
                 continue
+            elif cmd == "/new":
+                print("[系统] 确认开始新游戏？当前存档将被覆盖。(y/n): ", end="")
+                confirm = input().strip().lower()
+                if confirm == "y":
+                    game_state = new_game(story_data)
+                    game_state["world"]["current_chapter"] = entry_chapter
+                    memory_manager.reset()
+                    chapter_data = load_chapter(entry_chapter)
+                    chapter_info = chapter_data.get("chapter", {})
+                    opening = (
+                        f"📍 {chapter_info.get('name', '未知之地')}\n\n"
+                        f"{chapter_info.get('setting', '')}\n\n"
+                        f"时间是{chapter_info.get('time_of_day', '不明')}，"
+                        f"空气中充满了{chapter_info.get('atmosphere', '未知')}的气息。\n\n"
+                        f"你的冒险开始了——你要做什么？"
+                    )
+                    save_game_state(game_state, save_path)
+                    memory_manager.save()
+                    print("[系统] 新游戏已开始。")
+                    print_narrative(opening)
+                else:
+                    print("[系统] 已取消。")
+                continue
             elif cmd == "/help":
-                print("  /quit  - 退出游戏")
-                print("  /state - 查看当前状态")
-                print("  /save  - 手动保存")
-                print("  /help  - 显示帮助")
+                print("  /quit    - 退出游戏")
+                print("  /new     - 重新开始（覆盖存档）")
+                print("  /state   - 查看当前状态")
+                print("  /save    - 手动保存")
+                print("  /history - 查看近期对话")
+                print("  /help    - 显示帮助")
                 continue
             elif cmd == "/history":
                 for i, entry in enumerate(memory_manager.get_short_term()):
@@ -266,7 +302,12 @@ def main():
             if cp_result.get("consequence"):
                 narrative = f"{narrative}\n\n【剧情推进】{cp_result['consequence']}"
             if cp_result.get("next_chapter"):
-                chapter_data = load_chapter(cp_result["next_chapter"])
+                try:
+                    chapter_data = load_chapter(cp_result["next_chapter"])
+                    print(f"[系统] 进入新章节: {chapter_data.get('chapter', {}).get('name', cp_result['next_chapter'])}")
+                except FileNotFoundError:
+                    print(f"[系统] 章节 {cp_result['next_chapter']} 尚未编写，继续当前章节。")
+                    game_state["world"]["current_chapter"] = current_chapter
 
         # 输出叙事
         print_narrative(narrative)
@@ -281,6 +322,52 @@ def main():
         # 自动保存
         save_game_state(game_state, save_path)
         memory_manager.save()
+
+
+def main() -> None:
+    config = load_config()
+    active_module = config.get("active_module", "北境废墟")
+
+    module_dir = os.path.join(PROJECT_DIR, "modules", active_module)
+    if not os.path.isdir(module_dir):
+        raise RuntimeError(f"模组目录不存在: {module_dir}")
+
+    set_active_module(module_dir)
+    manifest = load_manifest(module_dir)
+    module_info = manifest.get("module", {})
+    module_id = module_info.get("id", active_module)
+    module_name = module_info.get("name", active_module)
+    game_mode = module_info.get("game_mode", "rpg")
+
+    story_data = load_story()
+
+    save_root = os.path.join(PROJECT_DIR, "data", "saves", module_id)
+    save_path = os.path.join(save_root, "save_game.json")
+    memory_file = os.path.join(save_root, "session_memory.json")
+
+    print_banner(game_mode=game_mode, module_name=module_name)
+
+    if game_mode == "lateral_thinking":
+        run_lateral_thinking(
+            config=config,
+            manifest=manifest,
+            story_data=story_data,
+            module_dir=module_dir,
+            save_path=save_path,
+            memory_file=memory_file,
+        )
+        return
+
+    all_npcs = load_npcs()
+    register_known_npcs(set(all_npcs.keys()))
+    _run_rpg(
+        config=config,
+        manifest=manifest,
+        story_data=story_data,
+        all_npcs=all_npcs,
+        save_path=save_path,
+        memory_file=memory_file,
+    )
 
 
 if __name__ == "__main__":

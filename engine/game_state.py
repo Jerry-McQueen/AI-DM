@@ -71,39 +71,65 @@ def has_save(path: str = DEFAULT_SAVE) -> bool:
 
 def format_state_summary(state: dict) -> str:
     """将 game_state 格式化为简短的中文摘要，供 prompt 注入。"""
-    p = state["player"]
-    inv = state["inventory"]
-    w = state["world"]
-    prog = state["progress"]
+    p = state.get("player", {})
+    inv = state.get("inventory", {})
+    w = state.get("world", {})
+    prog = state.get("progress", {})
 
-    weapon = inv["equipped"].get("weapon")
-    weapon_name = weapon["name"] if weapon else "无"
-    armor = inv["equipped"].get("armor")
-    armor_name = armor["name"] if armor else "无"
+    equipped = inv.get("equipped", {})
+    weapon = equipped.get("weapon")
+    weapon_name = weapon.get("name", "无") if isinstance(weapon, dict) else "无"
+    armor = equipped.get("armor")
+    armor_name = armor.get("name", "无") if isinstance(armor, dict) else "无"
 
+    backpack = inv.get("backpack", [])
     backpack_items = ", ".join(
-        f'{item["name"]}×{item["quantity"]}' for item in inv["backpack"]
+        f'{item.get("name", "未知")}×{item.get("quantity", 1)}' for item in backpack
     )
     if not backpack_items:
         backpack_items = "空"
 
-    flags = ", ".join(prog["story_flags"]) if prog["story_flags"] else "无"
+    story_flags = prog.get("story_flags", [])
+    flags = ", ".join(story_flags) if story_flags else "无"
 
+    quests_data = prog.get("active_quests", [])
     quests = "; ".join(
-        f'{q["name"]}({q["stage"]})' for q in prog["active_quests"]
-    )
+        f'{q.get("name", "未知任务")}({q.get("stage", "未开始")})' for q in quests_data
+    ) if quests_data else "无"
 
-    lines = [
-        f"【玩家】{p['name']} | {p['race']} {p['class']} Lv.{p['level']}",
-        f"  HP: {p['hp']['current']}/{p['hp']['max']}  MP: {p['mp']['current']}/{p['mp']['max']}",
-        f"  力量:{p['stats']['strength']} 敏捷:{p['stats']['dexterity']} 智慧:{p['stats']['wisdom']}",
-        f"  技能: {', '.join(p['skills'])}",
-        f"【装备】武器: {weapon_name} | 防具: {armor_name}",
-        f"【背包】{backpack_items} | 金币: {inv['gold']}",
-        f"【位置】{w['current_location']} | 时间: {w['time_of_day']}",
-        f"【任务】{quests}",
-        f"【剧情标记】{flags}",
-    ]
+    name = p.get("name", "未知")
+    race = p.get("race", "未知")
+    clazz = p.get("class", "未知")
+    level = p.get("level", 1)
+    lines = [f"【玩家】{name} | {race} {clazz} Lv.{level}"]
+
+    hp = p.get("hp")
+    mp = p.get("mp")
+    stats = p.get("stats", {})
+    if isinstance(hp, dict) and isinstance(mp, dict):
+        lines.append(
+            f"  HP: {hp.get('current', 0)}/{hp.get('max', 0)}  "
+            f"MP: {mp.get('current', 0)}/{mp.get('max', 0)}"
+        )
+    if isinstance(stats, dict) and stats:
+        lines.append(
+            f"  力量:{stats.get('strength', 0)} 敏捷:{stats.get('dexterity', 0)} "
+            f"智慧:{stats.get('wisdom', 0)}"
+        )
+
+    skills = p.get("skills", [])
+    if skills:
+        lines.append(f"  技能: {', '.join(skills)}")
+
+    lines.extend(
+        [
+            f"【装备】武器: {weapon_name} | 防具: {armor_name}",
+            f"【背包】{backpack_items} | 金币: {inv.get('gold', 0)}",
+            f"【位置】{w.get('current_location', '未知')} | 时间: {w.get('time_of_day', '未知')}",
+            f"【任务】{quests}",
+            f"【剧情标记】{flags}",
+        ]
+    )
 
     rels = state.get("relationships", {})
     if rels:

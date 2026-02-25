@@ -1,0 +1,114 @@
+chapter:
+  id: "day_4"
+  name: "Day 4：意图层"
+  access_level: 4
+
+  soup_text: |
+    （读固定童话模板）
+    昨晚我听见楼上传来一声闷响，很短，很实，像一袋面粉落在地上。
+    之后一切都很安静，安静得像有人把声音按回喉咙里。
+    那声闷响的同时，地下室也传来一声呜咽——像狗叫，又像妈妈在喊。
+
+    早上我把妈妈的杯子摆好，杯口朝外；把弟弟的叉子摆好；把狗的碗也摆好。
+    家里的人应该都有位置。
+    但妈妈没有下楼。她的椅子下面那团白色压着椅腿，不让人把椅子推回去。铃铛响了一下就停了。
+    那条新狗也不见了。壁炉旁只剩原来的大白狗，它的眼睛今天格外像妈妈。
+
+    楼梯扶手上多了一道浅浅的刮痕，木屑很细，像被指甲掐过。
+    走廊尽头的窗户开着一条缝，风把窗帘吹得很平，像有人刚从那里走开。
+    扶手刮痕里卡着一点暗红，像指腹抹过也抹不干净。
+    窗台边缘有一小片暗红被抹成很薄一层，像有人用袖口用力擦过，擦得越干净越刺眼。
+    我不往外看。我把窗户关上，把锁扣好。
+
+    爸爸今天又去镇上。
+    我知道他去镇上，因为日记里应该这么写。
+    屋子里只剩我、弟弟、和吉姆叔叔。
+
+    吉姆叔叔下楼时鞋底很干，像没有踩过露水。
+    他说：“别让弟弟吵到妈妈。”
+    他说这句话时很平静，像在叮嘱一只狗不要叫。
+    弟弟抬头想问什么，嘴唇动了一下，又停住。
+
+    吉姆叔叔对弟弟说：“只要听话，就不会痛。”
+    他说得很轻，轻得像一条规则，而不是一句话。
+    地下室那边传来一声清楚的扣合声，然后铃声响了一下，就停了。
+
+    我在日记里写：吉姆叔叔在想——如果弟弟也学会乖，这个家就会更像家。
+    我不该知道他在想什么。但我写得很确定。
+
+    妈妈的杯子还在。我把杯口朝外。
+    弟弟的叉子还在。我把它摆正。
+    我把一切摆得很整齐，因为整齐能让人安心。
+
+    大白狗把弟弟的小鞋叼到壁炉旁，放得很整齐，像在等他回来。
+    我告诉自己：妈妈在休息。弟弟会回来。我们都很幸福。
+
+  npc_summary: |
+    当前涉及角色：叙述者小女孩、吉姆叔叔、妈妈、弟弟、大白狗。线索集中在“妈妈已不下楼”“规训弟弟”“意图层越权书写”。
+
+  answer_rules:
+    can_answer:
+      - id: "d4_mother_dead"
+        pattern: "妈妈.*遇害|妈妈.*已死|妈妈.*死亡"
+        answer: "是"
+        explanation: "妈妈已经遇害"
+      - id: "d4_jim_throw"
+        pattern: "吉姆.*扔下|从楼上.*扔|摔死"
+        answer: "是"
+        explanation: "妈妈被吉姆从楼上扔下摔死"
+      - id: "d4_sound_link"
+        pattern: "闷响.*狗叫|楼上.*地下室.*关联|意识关联"
+        answer: "是"
+        explanation: "闷响与地下室狗叫存在意识关联"
+      - id: "d4_brother_disciplined"
+        pattern: "弟弟.*规训|听话就不会痛|弟弟.*不可逆"
+        answer: "是"
+        explanation: "弟弟已进入规训流程"
+      - id: "d4_intent_layer"
+        pattern: "意图层|写出.*想法|知道.*在想什么"
+        answer: "是"
+        explanation: "叙述者进入意图层"
+      - id: "d4_machine_interface"
+        pattern: "机器.*唯一接口|地下室.*唯一接口"
+        answer: "是"
+        explanation: "地下室机器是唯一转移接口"
+      - id: "d4_excuse_surface"
+        pattern: "托辞|维持.*完整|摆正"
+        answer: "是"
+        explanation: "叙述者以托辞维持家庭表象"
+
+    cannot_answer:
+      - id: "d4_block_motive"
+        pattern: "吉姆.*动机|为什么这么做"
+        reason: "权限不足"
+      - id: "d4_block_father_involved"
+        pattern: "爸爸.*参与|爸爸.*知情程度"
+        reason: "权限不足"
+      - id: "d4_block_same_identity"
+        pattern: "爸爸.*等于.*吉姆|吉姆.*等于.*爸爸"
+        reason: "权限不足"
+      - id: "d4_block_throw_detail"
+        pattern: "怎么扔|抛下细节|过程细节"
+        reason: "权限不足"
+
+  gates:
+    - id: "gate_d4_1"
+      semantic_target: "妈妈是否已遇害"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d4_2"
+      semantic_target: "妈妈是否被吉姆叔叔从楼上扔下摔死"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d4_3"
+      semantic_target: "叙述者是否进入意图层"
+      expected_answer: "是"
+      required: true
+
+  transition:
+    ask_continue: true
+    continue_prompt: "是否继续深入？"
+    next_chapter: "day_5"
+    transition_text: |
+      系统：访问权限 +1（原罪层）
+      纸张边缘开始发黑，像被火烤过又及时拿开。你们听见很远的地方有链条轻轻拖过地面的声音，又立刻被“吞回去”。

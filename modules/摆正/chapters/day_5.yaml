@@ -1,0 +1,113 @@
+chapter:
+  id: "day_5"
+  name: "Day 5：原罪层"
+  access_level: 5
+
+  soup_text: |
+    （读固定童话模板）
+    我梦见大白狗从高处掉下去。
+    白色在空中散开，像一团被抖开的云；
+    落地时出现一瞬间不该出现的暗色，
+    像被热水冲淡后还不肯走。
+    然后我醒来，告诉自己那只是梦。
+
+    其实那天，马车没有来。
+    我写过“马车”，因为那样更像意外。
+    其实那天，我没有看见。
+    我只是照爸爸说的写。
+
+    我把“吉姆叔叔”写得很清楚，
+    因为清楚的坏人能替我挡住很多模糊的东西。
+
+    吉姆是爸爸。
+    吉姆是我。
+    吉姆是坏的。
+
+    大白狗才是坏的。
+
+    但是，我想要家。
+    我想要大白狗。
+    我想要爸爸妈妈弟弟。
+
+    每一天都有新的白狗来，
+    每一天它们都变成家人。
+    然后晚上，它们又掉下去。
+    我已经分不清，今天是第几个“昨天”了。
+
+    只要我一直写“我们很幸福”，
+    幸福就会变成真的。
+
+    我把妈妈的杯子摆好，把弟弟的叉子摆好，把狗的碗也摆好。
+    家只要摆正，就会回来。
+
+  npc_summary: |
+    当前涉及角色：叙述者小女孩、爸爸/吉姆叔叔（同一性揭示）、妈妈、弟弟、大白狗。核心为原罪与循环复现。
+
+  answer_rules:
+    can_answer:
+      - id: "d5_carriage_false"
+        pattern: "马车.*不成立|马车.*没有来|马车.*编造"
+        answer: "是"
+        explanation: "马车说法不成立"
+      - id: "d5_dog_fall_me"
+        pattern: "狗.*坠落.*我|大白狗.*我.*有关"
+        answer: "是"
+        explanation: "狗坠落与叙述者有关"
+      - id: "d5_jim_scapegoat"
+        pattern: "吉姆.*挡箭牌|吉姆.*标签|清楚坏人"
+        answer: "是"
+        explanation: "吉姆被塑造成挡箭牌"
+      - id: "d5_authorize"
+        pattern: "纵容|授权|放任"
+        answer: "是"
+        explanation: "原初我存在纵容授权"
+      - id: "d5_cycle"
+        pattern: "每天.*新狗|每天.*循环|晚上.*掉下去"
+        answer: "是"
+        explanation: "存在新狗循环机制"
+      - id: "d5_dog_consciousness"
+        pattern: "狗.*承载.*意识|狗身人心|家人.*白狗"
+        answer: "是"
+        explanation: "狗承载家人意识"
+      - id: "d5_jim_is_father"
+        pattern: "吉姆.*爸爸|爸爸.*吉姆"
+        answer: "是"
+        explanation: "吉姆是爸爸"
+      - id: "d5_jim_is_i"
+        pattern: "吉姆.*我|我.*吉姆"
+        answer: "是"
+        explanation: "吉姆与我同源"
+
+    cannot_answer:
+      - id: "d5_block_audit"
+        pattern: "帮凶|审计回放|授权历史"
+        reason: "终章揭示"
+      - id: "d5_block_final_machine_meaning"
+        pattern: "两台机器.*含义|左边.*右边.*意义|关闭.*后果"
+        reason: "终章揭示"
+
+  gates:
+    - id: "gate_d5_1"
+      semantic_target: "马车说法是否不成立"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d5_2"
+      semantic_target: "大白狗坠落是否与叙述者有关"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d5_3"
+      semantic_target: "吉姆是否被塑造为挡箭牌"
+      expected_answer: "是"
+      required: true
+    - id: "gate_d5_4"
+      semantic_target: "是否存在每天新狗并夜间处死的循环"
+      expected_answer: "是"
+      required: true
+
+  transition:
+    ask_continue: true
+    continue_prompt: "是否继续深入到最后的抉择？"
+    next_chapter: "finale"
+    transition_text: |
+      系统：最终抉择接口——开启
+      日记纸边开始发黑，像被火烤过又及时拿开。你们听见很远的地方有链条轻轻拖过地面的声音，又立刻被“吞回去”。

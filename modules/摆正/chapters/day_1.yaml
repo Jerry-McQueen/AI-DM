@@ -1,0 +1,72 @@
+chapter:
+  id: "day_1"
+  name: "Day 1：家庭层"
+  access_level: 1
+
+  soup_text: |
+    （读固定童话模板）
+    爸爸说我们不要再提那天。
+    他说是马车。镇上的马车太快，刹不住，所以才出了事。
+    我没有看见，但我还是照他说的写，因为这样更像真话。
+    大白狗的项圈被洗得很干净，挂在门边，铃铛不响。
+    碗也洗得很亮，亮得像什么都没发生。
+    爸爸不让我去地下室，说那里的灰会呛到我。
+    （日记边角一行很小的字："乖，就会有奖励。"）
+    我把它抄得很工整，因为工整能让人安心。
+
+  npc_summary: |
+    当前涉及角色：叙述者小女孩、爸爸、大白狗。主线围绕“马车说法”“地下室禁区”“乖与奖励”。
+
+  answer_rules:
+    can_answer:
+      - id: "d1_unreliable"
+        pattern: "叙述者可靠"
+        answer: "不是"
+        explanation: "叙述者不可靠"
+      - id: "d1_control"
+        pattern: "乖|奖励|控制"
+        answer: "是"
+        explanation: "指向控制机制"
+      - id: "d1_basement"
+        pattern: "地下室.*关键"
+        answer: "是"
+        explanation: "地下室是关键地点"
+      - id: "d1_hearsay"
+        pattern: "马车.*转述|马车.*听说"
+        answer: "是"
+        explanation: "马车事故是转述"
+
+    cannot_answer:
+      - id: "d1_block_truth"
+        pattern: "马车.*真|马车.*发生"
+        reason: "权限不足"
+      - id: "d1_block_dog"
+        pattern: "大白狗.*死|狗.*活"
+        reason: "权限不足"
+      - id: "d1_block_jim"
+        pattern: "吉姆"
+        reason: "会触发修正"
+      - id: "d1_block_machine"
+        pattern: "地下室.*机器|装置"
+        reason: "权限不足"
+      - id: "d1_block_family"
+        pattern: "妈妈.*遭遇|弟弟.*遭遇|妈妈.*死|弟弟.*死"
+        reason: "权限不足"
+
+  gates:
+    - id: "gate_d1_1"
+      semantic_target: "日记叙述者是否可靠"
+      expected_answer: "不是"
+      required: true
+    - id: "gate_d1_2"
+      semantic_target: "‘乖/奖励’机制是否关键或指向控制"
+      expected_answer: "是"
+      required: true
+
+  transition:
+    ask_continue: true
+    continue_prompt: "是否继续深入？"
+    next_chapter: "day_2"
+    transition_text: |
+      系统：访问权限 +1（地下室层）
+      你们合上日记时，屋子里多了一点潮冷的味道，像井水。木地板的回声更空，仿佛下面不是地基，而是一段更深的楼梯。

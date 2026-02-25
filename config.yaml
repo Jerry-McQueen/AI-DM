@@ -1,6 +1,6 @@
 # AI Dungeon Master - 项目配置
 
-active_module: "北境废墟"  # 当前启用的模组目录名（位于 modules/ 下）
+active_module: "摆正"  # 当前启用的模组目录名（位于 modules/ 下）
 
 llm:
   provider: "deepseek"

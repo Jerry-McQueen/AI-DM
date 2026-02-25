@@ -1,0 +1,42 @@
+story:
+  title: "摆正"
+  theme: "家庭、罪恶、不可靠叙事"
+  world_setting: "偏远乡间农场，日记中的精神世界"
+  chapters: ["day_1", "day_2", "day_3", "day_4", "day_5", "finale"]
+
+default_player:
+  name: "调查员"
+  race: "人类"
+  class: "调查员"
+  level: 1
+  hp: {current: 1, max: 1}
+  mp: {current: 0, max: 0}
+  stats: {strength: 0, dexterity: 0, wisdom: 0}
+  skills: ["提问", "推理"]
+  traits: []
+
+default_inventory:
+  equipped:
+    weapon: null
+    armor: null
+    accessory: null
+  backpack: []
+  gold: 0
+
+default_world:
+  current_location: "农场屋内"
+  current_chapter: "day_1"
+  time_of_day: "不明"
+  visited_locations: []
+  discovered_locations: ["农场"]
+  active_effects: []
+
+default_progress:
+  checkpoints: {}
+  active_quests: []
+  story_flags: []
+  turn_count: 0
+  access_level: 0
+  gates_unlocked: {}
+  qa_log: []
+  continue_decisions: []

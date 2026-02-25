@@ -4,6 +4,7 @@ module:
   version: "1.0"
   author: "Team"
   description: "探索北境废墟，寻找暗影王冠的线索"
+  game_mode: "rpg"
   entry_chapter: "chapter_1"
   files:
     story: "story.yaml"
