@@ -1,0 +1,61 @@
+# Chapter 1: 北境废墟（占位剧本）
+
+chapter:
+  id: "chapter_1"
+  name: "北境废墟"
+  setting: "一座被遗弃的古堡废墟，杂草丛生，空气中弥漫着腐朽的气息。"
+  atmosphere: "荒凉、压抑、暗藏危险"
+  time_of_day: "黄昏"
+
+  dm_notes: >
+    这是开场章节，目的是让玩家熟悉世界和操作。
+    节奏不宜太快，给玩家探索的空间。
+    可以安排一次简单的战斗（哥布林）和一次NPC对话。
+
+  allowed_freedom: "HIGH"
+
+  guardrails:
+    - "不要提及暗影王冠的具体位置"
+    - "不要出现超过3个敌人的战斗"
+
+  redline_keywords: ["暗影王冠在", "王冠的位置是", "最终boss"]
+
+  npc_pool:
+    - name: "老猎人巴尔德"
+      role: "废墟附近的独居猎人，知道一些古堡的传说"
+      importance: "LOW"
+    - name: "哥布林斥候"
+      role: "废墟中的敌人"
+      importance: "LOW"
+
+# Checkpoint
+checkpoint:
+  id: "CP1_北境抉择"
+  name: "北境废墟的抉择"
+
+  trigger:
+    hard_conditions:
+      - "progress.get('turn_count', 0) >= 6"
+    soft_condition: "玩家是否已进入废墟内部或与废墟中的NPC/敌人交互过"
+
+  states:
+    EXPLORED: "深入探索密道，发现了古老的线索"
+    FOUGHT: "与废墟中的哥布林首领战斗"
+    RETREATED: "感到危险，选择撤离废墟"
+    OTHER: "其他情况"
+
+  other_fallback: "EXPLORED"
+
+  consequences:
+    EXPLORED: "获得关于暗影王冠的第一条线索，解锁chapter_2"
+    FOUGHT: "击败哥布林首领，从其身上获得神秘地图碎片，解锁chapter_2"
+    RETREATED: "未获得线索，但在废墟外遇到老猎人提供了替代信息，解锁chapter_2"
+
+  next_chapter:
+    EXPLORED: "chapter_2"
+    FOUGHT: "chapter_2"
+    RETREATED: "chapter_2"
+    OTHER: null
+
+  critical_items: []
+  critical_npcs: []

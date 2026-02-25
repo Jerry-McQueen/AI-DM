@@ -1,0 +1,66 @@
+# ============================================================
+# AI Dungeon Master - 剧本主文件（占位剧本，用于开发测试）
+# ============================================================
+# 这是一个最简占位剧本，用来跑通工程管线。
+# 真正的剧本由剧本组编写后替换此文件。
+
+story:
+  title: "暗影王冠"
+  theme: "权力腐化与救赎"
+  world_setting: "中世纪奇幻"
+  technology_level: "冷兵器 + 魔法"
+
+  available_weapon_types: ["剑", "弓", "斧", "锤", "匕首", "法杖", "长矛"]
+  available_materials: ["铁", "钢", "银", "木", "皮革", "秘银"]
+
+  chapters: ["chapter_1", "chapter_2", "chapter_3"]
+
+  endings:
+    ending_a: "王冠被毁，世界恢复和平"
+    ending_b: "玩家戴上王冠，成为新的暗影之主"
+    ending_c: "王冠落入敌手，世界陷入黑暗"
+
+world:
+  setting: "中世纪奇幻"
+  technology_level: "冷兵器 + 魔法"
+
+# 玩家初始状态
+default_player:
+  name: "冒险者"
+  race: "人类"
+  class: "战士"
+  level: 1
+  hp: {current: 50, max: 50}
+  mp: {current: 20, max: 20}
+  stats:
+    strength: 14
+    dexterity: 12
+    wisdom: 10
+  skills: ["剑术", "格挡"]
+  traits: []
+
+default_inventory:
+  equipped:
+    weapon: {name: "铁剑", type: "剑", base_damage: 8, tags: []}
+    armor: {name: "皮甲", defense: 3}
+    accessory: null
+  backpack:
+    - {name: "治疗药水", quantity: 2, effect: "恢复15HP", tags: []}
+    - {name: "火把", quantity: 3, effect: "照明", tags: []}
+  gold: 20
+
+default_world:
+  current_location: "北境废墟外围"
+  current_chapter: "chapter_1"
+  time_of_day: "黄昏"
+  visited_locations: []
+  discovered_locations: ["北境废墟"]
+  active_effects: []
+
+default_progress:
+  checkpoints:
+    CP1_北境抉择: {status: "pending", result: null, completed_at: null}
+  active_quests:
+    - {id: "main_1", name: "探索北境废墟", stage: "刚到达废墟外围"}
+  story_flags: []
+  turn_count: 0

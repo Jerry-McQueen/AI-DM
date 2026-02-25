@@ -1,0 +1,11 @@
+module:
+  id: "north_ruins"
+  name: "北境废墟"
+  version: "1.0"
+  author: "Team"
+  description: "探索北境废墟，寻找暗影王冠的线索"
+  entry_chapter: "chapter_1"
+  files:
+    story: "story.yaml"
+    npcs: "npcs.yaml"
+    chapters_dir: "chapters/"

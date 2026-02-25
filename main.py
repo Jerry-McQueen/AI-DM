@@ -27,7 +27,9 @@ _load_dotenv()
 from engine.game_state import (
     load_game_state, save_game_state, new_game, has_save, format_state_summary,
 )
-from engine.script_loader import load_story, load_chapter, load_npcs
+from engine.script_loader import (
+    set_active_module, load_manifest, load_story, load_chapter, load_npcs,
+)
 from engine.dm_agent import generate
 from engine.event_processor import process_events, register_known_npcs
 from engine.memory_manager import MemoryManager
@@ -84,7 +86,18 @@ def main():
     summary_trigger_turns = config.get("memory", {}).get("summary_trigger_turns", 8)
     summary_min_turns = config.get("memory", {}).get("summary_min_turns", 4)
     summary_context_items = config.get("memory", {}).get("summary_context_items", 3)
-    memory_dir = config.get("paths", {}).get("memory_dir", "data/memory")
+    active_module = config.get("active_module", "北境废墟")
+
+    # 解析当前模组
+    module_dir = os.path.join(PROJECT_DIR, "modules", active_module)
+    if not os.path.isdir(module_dir):
+        raise RuntimeError(f"模组目录不存在: {module_dir}")
+
+    set_active_module(module_dir)
+    manifest = load_manifest(module_dir)
+    module_info = manifest.get("module", {})
+    module_id = module_info.get("id", active_module)
+    entry_chapter = module_info.get("entry_chapter", "chapter_1")
 
     # 加载剧本数据
     story_data = load_story()
@@ -92,14 +105,16 @@ def main():
     register_known_npcs(set(all_npcs.keys()))
 
     # 初始化或加载游戏状态
-    save_path = os.path.join(PROJECT_DIR, "data", "save_game.json")
-    memory_file = os.path.join(PROJECT_DIR, memory_dir, "session_memory.json")
+    save_root = os.path.join(PROJECT_DIR, "data", "saves", module_id)
+    save_path = os.path.join(save_root, "save_game.json")
+    memory_file = os.path.join(save_root, "session_memory.json")
     memory_manager = MemoryManager(
         memory_file=memory_file,
         max_short_term_turns=max_memory_turns,
         summary_trigger_turns=summary_trigger_turns,
         summary_min_turns=summary_min_turns,
     )
+    is_new_game = False
 
     if has_save(save_path):
         print("[系统] 发现已有存档，是否继续？(y/n): ", end="")
@@ -109,16 +124,23 @@ def main():
             memory_manager.load()
             print("[系统] 存档加载成功。")
         else:
-            game_state = new_game()
+            game_state = new_game(story_data)
+            game_state["world"]["current_chapter"] = entry_chapter
             memory_manager.reset()
+            is_new_game = True
             print("[系统] 开始新游戏。")
     else:
-        game_state = new_game()
+        game_state = new_game(story_data)
+        game_state["world"]["current_chapter"] = entry_chapter
         memory_manager.reset()
+        is_new_game = True
         print("[系统] 开始新游戏。")
 
     # 加载当前章节
-    current_chapter = game_state["world"]["current_chapter"]
+    if is_new_game:
+        current_chapter = entry_chapter
+    else:
+        current_chapter = game_state["world"].get("current_chapter", entry_chapter)
     chapter_data = load_chapter(current_chapter)
 
     # 打印开场描述

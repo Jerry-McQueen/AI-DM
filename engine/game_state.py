@@ -8,9 +8,6 @@ import os
 import copy
 
 
-DEFAULT_TEMPLATE = os.path.join(
-    os.path.dirname(__file__), "..", "data", "game_state_template.json"
-)
 DEFAULT_SAVE = os.path.join(
     os.path.dirname(__file__), "..", "data", "save_game.json"
 )
@@ -29,11 +26,42 @@ def save_game_state(state: dict, path: str = DEFAULT_SAVE) -> None:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 
-def new_game(template_path: str = DEFAULT_TEMPLATE) -> dict:
-    """从模板创建全新的游戏状态（深拷贝，防止模板被修改）。"""
-    with open(template_path, "r", encoding="utf-8") as f:
-        template = json.load(f)
-    return copy.deepcopy(template)
+def new_game(story_data: dict) -> dict:
+    """
+    从 story.yaml 中定义的默认数据创建新游戏状态。
+    game_state 结构保持不变，仅初始值来源改为 YAML。
+    """
+    story = story_data.get("story", {})
+    chapters = story.get("chapters", [])
+
+    default_player = copy.deepcopy(story_data.get("default_player", {}))
+    default_inventory = copy.deepcopy(story_data.get("default_inventory", {}))
+    default_world = copy.deepcopy(story_data.get("default_world", {}))
+    default_relationships = copy.deepcopy(story_data.get("default_relationships", {}))
+    default_progress = copy.deepcopy(story_data.get("default_progress", {}))
+
+    # world 默认值兜底
+    default_world.setdefault("current_location", "未知地点")
+    default_world.setdefault("time_of_day", "白天")
+    default_world.setdefault("visited_locations", [])
+    default_world.setdefault("discovered_locations", [default_world["current_location"]])
+    default_world.setdefault("active_effects", [])
+    if not default_world.get("current_chapter"):
+        default_world["current_chapter"] = chapters[0] if chapters else "chapter_1"
+
+    # progress 默认值兜底
+    default_progress.setdefault("checkpoints", {})
+    default_progress.setdefault("active_quests", [])
+    default_progress.setdefault("story_flags", [])
+    default_progress.setdefault("turn_count", 0)
+
+    return {
+        "player": default_player,
+        "inventory": default_inventory,
+        "world": default_world,
+        "relationships": default_relationships,
+        "progress": default_progress,
+    }
 
 
 def has_save(path: str = DEFAULT_SAVE) -> bool:

@@ -8,27 +8,76 @@ import yaml
 from types import SimpleNamespace
 
 
-SCRIPT_DIR = os.path.join(os.path.dirname(__file__), "..", "scripts")
+_LEGACY_SCRIPT_DIR = os.path.join(os.path.dirname(__file__), "..", "scripts")
+_active_module_dir = _LEGACY_SCRIPT_DIR
 
 
-def load_story(path: str | None = None) -> dict:
+def set_active_module(module_dir: str) -> None:
+    """设置当前激活模组目录。"""
+    global _active_module_dir
+    _active_module_dir = module_dir
+
+
+def load_manifest(module_dir: str) -> dict:
+    """加载模组 manifest.yaml。"""
+    path = os.path.join(module_dir, "manifest.yaml")
+    with open(path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def _resolve_module_dir(module_dir: str | None) -> str:
+    """解析实际使用的模组目录。"""
+    return module_dir or _active_module_dir
+
+
+def _resolve_module_files(module_dir: str) -> dict:
+    """
+    解析模组文件布局。
+    若模组目录没有 manifest.yaml，则回退到旧版固定布局。
+    """
+    defaults = {
+        "story": "story.yaml",
+        "npcs": "npcs.yaml",
+        "chapters_dir": "chapters",
+    }
+
+    manifest_path = os.path.join(module_dir, "manifest.yaml")
+    if not os.path.exists(manifest_path):
+        return defaults
+
+    manifest = load_manifest(module_dir)
+    module_info = manifest.get("module", {})
+    files = module_info.get("files", {})
+    return {
+        "story": files.get("story", defaults["story"]),
+        "npcs": files.get("npcs", defaults["npcs"]),
+        "chapters_dir": files.get("chapters_dir", defaults["chapters_dir"]).rstrip("/"),
+    }
+
+
+def load_story(module_dir: str | None = None) -> dict:
     """加载故事骨架（story.yaml）。"""
-    path = path or os.path.join(SCRIPT_DIR, "story.yaml")
+    module_dir = _resolve_module_dir(module_dir)
+    files = _resolve_module_files(module_dir)
+    path = os.path.join(module_dir, files["story"])
     with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
-def load_chapter(chapter_id: str, script_dir: str | None = None) -> dict:
+def load_chapter(chapter_id: str, module_dir: str | None = None) -> dict:
     """加载指定章节的演绎指南和 checkpoint 定义。"""
-    script_dir = script_dir or SCRIPT_DIR
-    path = os.path.join(script_dir, "chapters", f"{chapter_id}.yaml")
+    module_dir = _resolve_module_dir(module_dir)
+    files = _resolve_module_files(module_dir)
+    path = os.path.join(module_dir, files["chapters_dir"], f"{chapter_id}.yaml")
     with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
-def load_npcs(path: str | None = None) -> dict:
+def load_npcs(module_dir: str | None = None) -> dict:
     """加载 NPC 数据库，返回 {npc_name: npc_data} 字典。"""
-    path = path or os.path.join(SCRIPT_DIR, "npcs.yaml")
+    module_dir = _resolve_module_dir(module_dir)
+    files = _resolve_module_files(module_dir)
+    path = os.path.join(module_dir, files["npcs"])
     with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return data.get("npcs", {})

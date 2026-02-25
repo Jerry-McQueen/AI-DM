@@ -1,0 +1,46 @@
+# AI Dungeon Master - NPC 数据库（占位数据）
+
+npcs:
+  老猎人巴尔德:
+    role: "废墟附近的独居猎人，沉默寡言但心地善良"
+    base_attitude: "neutral"
+    importance: "LOW"
+    chapter: "chapter_1"
+
+    attitude_rules:
+      - condition: "'帮助巴尔德' in story_flags"
+        attitude: "friendly"
+        reason: "玩家曾帮助过他"
+      - condition: "player.race == '精灵'"
+        attitude: "curious"
+        reason: "很久没见过精灵了，充满好奇"
+
+    dm_note: "巴尔德知道废墟地下有密道，但不会主动说。玩家需要赢得他的信任或用正确的话题引导。"
+
+  哥布林斥候:
+    role: "废墟中的小型敌人"
+    base_attitude: "hostile"
+    importance: "LOW"
+    chapter: "chapter_1"
+    hp: 15
+    damage: 4
+
+    attitude_rules: []
+    dm_note: "哥布林斥候不会对话，遇到就会攻击。可以被偷袭或伏击。"
+
+  哥布林首领:
+    role: "废墟地下的哥布林头目，拥有一块神秘的地图碎片"
+    base_attitude: "hostile"
+    importance: "MEDIUM"
+    chapter: "chapter_1"
+    hp: 35
+    damage: 8
+
+    attitude_rules:
+      - condition: "player.stats.get('wisdom', 0) >= 14"
+        attitude: "cautious"
+        reason: "感受到玩家的威压，愿意谈判"
+
+    dm_note: >
+      哥布林首领比普通哥布林聪明，如果玩家展现出足够的智慧或力量，
+      可以选择谈判而非战斗。身上携带地图碎片（关键道具）。

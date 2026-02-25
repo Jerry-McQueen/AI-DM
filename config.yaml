@@ -1,5 +1,7 @@
 # AI Dungeon Master - 项目配置
 
+active_module: "北境废墟"  # 当前启用的模组目录名（位于 modules/ 下）
+
 llm:
   provider: "deepseek"
   model: "deepseek-chat"
@@ -20,6 +22,5 @@ memory:
   summary_context_items: 3  # 注入 prompt 的摘要条目数
 
 paths:
-  script_dir: "scripts"
   save_dir: "data"
   memory_dir: "data/memory"
