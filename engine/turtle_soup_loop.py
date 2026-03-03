@@ -36,6 +36,10 @@ def _ensure_lateral_progress(progress: dict) -> None:
     progress.setdefault("qa_log", [])
     progress.setdefault("continue_decisions", [])
     progress.setdefault("turn_count", 0)
+    progress.setdefault("chapter_question_count", {})
+    progress.setdefault("chapter_miss_streak", {})
+    progress.setdefault("chapter_echo_index", {})
+    progress.setdefault("chapter_soft_refusal_index", {})
 
 
 def _required_gates(chapter_data: dict) -> list[dict]:
@@ -61,7 +65,8 @@ def _format_gate_status(chapter_data: dict, gates_unlocked: dict, chapter_id: st
     for gate in gates:
         gid = gate.get("id", "unknown")
         status = "已解锁" if unlocked_map.get(gid, False) else "未解锁"
-        lines.append(f"- {gid}: {status}")
+        role = "主Gate" if gate.get("required", False) else "辅Gate"
+        lines.append(f"- {gid} ({role}): {status}")
     return "\n".join(lines)
 
 
@@ -83,6 +88,72 @@ def _resolve_final_choice(raw: str) -> str | None:
     if ("右" in raw) or text in {"right", "r"}:
         return "right"
     return None
+
+
+def _locked_required_gates(chapter_data: dict, progress: dict, chapter_id: str) -> list[dict]:
+    chapter = chapter_data.get("chapter", {})
+    unlocked_map = progress.get("gates_unlocked", {}).get(chapter_id, {})
+    return [
+        g
+        for g in chapter.get("gates", [])
+        if g.get("required", False) and not unlocked_map.get(g.get("id"), False)
+    ]
+
+
+def _default_echo_hint(locked_required: list[dict]) -> str:
+    if not locked_required:
+        return "你翻到一页被反复按平的纸，像有人在掩饰某个问题。"
+    target = locked_required[0].get("semantic_target", "")
+    if target:
+        return f"日记边缘微微发烫，像在提醒你再问问「{target[:18]}」这件事。"
+    return "有一行字被反复描黑，像在等你换个问法。"
+
+
+def _maybe_show_adaptive_hint(chapter_data: dict, progress: dict, chapter_id: str) -> None:
+    """连续失配时触发回音/强提示，避免玩家长时间卡关。"""
+    miss = progress.get("chapter_miss_streak", {}).get(chapter_id, 0)
+    if miss < 2:
+        return
+
+    locked_required = _locked_required_gates(chapter_data, progress, chapter_id)
+    if not locked_required:
+        return
+
+    hint_cfg = chapter_data.get("chapter", {}).get("hint_system", {})
+    echo_hints = hint_cfg.get("echo_hints", [])
+    strong_hint = hint_cfg.get("strong_hint", "")
+
+    # 连续 2 次失配给“线索回音”；连续 3 次给“强提示”。
+    if miss % 3 == 0:
+        text = strong_hint or _default_echo_hint(locked_required)
+        print(f"\n    ——{text}\n")
+        return
+
+    if miss % 2 == 0:
+        if echo_hints:
+            idx_map = progress.setdefault("chapter_echo_index", {})
+            idx = idx_map.get(chapter_id, 0)
+            text = echo_hints[idx % len(echo_hints)]
+            idx_map[chapter_id] = idx + 1
+        else:
+            text = _default_echo_hint(locked_required)
+        print(f"\n    ——{text}\n")
+
+
+def _maybe_show_soft_refusal(chapter_data: dict, progress: dict, chapter_id: str, answer: str) -> None:
+    """拒答时补一条柔性氛围反馈，降低“纯阻断”挫败感。"""
+    if answer != "现在不能说":
+        return
+
+    soft_lines = chapter_data.get("chapter", {}).get("hint_system", {}).get("soft_refusal", [])
+    if not soft_lines:
+        return
+
+    idx_map = progress.setdefault("chapter_soft_refusal_index", {})
+    idx = idx_map.get(chapter_id, 0)
+    text = soft_lines[idx % len(soft_lines)]
+    idx_map[chapter_id] = idx + 1
+    print(f"    （{text}）")
 
 
 def _inject_npc_summary(chapter_data: dict, all_npcs: dict) -> None:
@@ -176,8 +247,6 @@ def run_lateral_thinking(
     _inject_npc_summary(chapter_data, all_npcs)
 
     if not chapter_data.get("chapter", {}).get("is_finale", False):
-        if template_text:
-            _print_block(template_text)
         _print_block(chapter_data.get("chapter", {}).get("soup_text", ""))
 
     save_game_state(game_state, save_path)
@@ -206,6 +275,9 @@ def run_lateral_thinking(
             continue
 
         if not player_input:
+            continue
+        player_input = player_input.replace("❓ 你的问题 >", "").replace("❓ 你的问题 > ", "").strip()
+        if not player_input or len(player_input) < 2:
             continue
 
         if player_input.startswith("/"):
@@ -237,6 +309,7 @@ def run_lateral_thinking(
             chapter_data=chapter_data,
             qa_history=progress.get("qa_log", []),
             story_truth=story_truth,
+            gates_unlocked=progress.get("gates_unlocked", {}),
             temperature=0.2,
             max_retries=config.get("game", {}).get("max_retries", 3),
         )
@@ -254,19 +327,40 @@ def run_lateral_thinking(
         }
         progress.setdefault("qa_log", []).append(qa_entry)
         progress["turn_count"] = int(progress.get("turn_count", 0)) + 1
+        chapter_questions = progress.setdefault("chapter_question_count", {})
+        chapter_questions[current_chapter_id] = chapter_questions.get(current_chapter_id, 0) + 1
 
         memory_text = result["answer"]
         if narration:
             memory_text = f"{memory_text} | {narration}"
         memory_manager.add_turn(player_input=player_input, dm_response=memory_text)
 
+        unlocked_gate_this_turn = False
         gate_id = result.get("gate_triggered")
-        valid_gate_ids = {g.get("id") for g in chapter.get("gates", [])}
-        if gate_id and gate_id in valid_gate_ids:
-            chapter_map = progress.setdefault("gates_unlocked", {}).setdefault(current_chapter_id, {})
-            if not chapter_map.get(gate_id, False):
-                chapter_map[gate_id] = True
-                print(f"  [Gate 解锁] {gate_id}")
+        gate_lookup = {g.get("id"): g for g in chapter.get("gates", [])}
+        if gate_id and gate_id in gate_lookup:
+            gate_def = gate_lookup[gate_id]
+            expected = gate_def.get("expected_answer", "")
+            if result["answer"] == expected:
+                unlocked_gate_this_turn = True
+                chapter_map = progress.setdefault("gates_unlocked", {}).setdefault(current_chapter_id, {})
+                if not chapter_map.get(gate_id, False):
+                    chapter_map[gate_id] = True
+                    print(f"  [Gate 解锁] {gate_id}")
+
+        miss_map = progress.setdefault("chapter_miss_streak", {})
+        if unlocked_gate_this_turn:
+            miss_map[current_chapter_id] = 0
+        else:
+            miss_map[current_chapter_id] = int(miss_map.get(current_chapter_id, 0)) + 1
+
+        _maybe_show_soft_refusal(
+            chapter_data=chapter_data,
+            progress=progress,
+            chapter_id=current_chapter_id,
+            answer=result["answer"],
+        )
+        _maybe_show_adaptive_hint(chapter_data, progress, current_chapter_id)
 
         if _all_gates_unlocked(chapter_data, progress.get("gates_unlocked", {}), current_chapter_id):
             transition = chapter.get("transition", {})
@@ -299,10 +393,11 @@ def run_lateral_thinking(
             game_state["world"]["current_chapter"] = next_chapter
             chapter_data = load_chapter(next_chapter, module_dir=module_dir)
             _inject_npc_summary(chapter_data, all_npcs)
+            progress.setdefault("chapter_miss_streak", {})[next_chapter] = 0
+            progress.setdefault("chapter_echo_index", {})[next_chapter] = 0
+            progress.setdefault("chapter_question_count", {})[next_chapter] = 0
 
             if not chapter_data.get("chapter", {}).get("is_finale", False):
-                if template_text:
-                    _print_block(template_text)
                 _print_block(chapter_data.get("chapter", {}).get("soup_text", ""))
 
         if memory_manager.should_compress(progress.get("turn_count", 0)):
