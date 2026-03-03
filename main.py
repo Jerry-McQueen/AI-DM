@@ -5,6 +5,7 @@ AI Dungeon Master — 主程序入口。
 
 import os
 import sys
+import copy
 import yaml
 
 # 让所有模块都能正确导入
@@ -28,6 +29,8 @@ _load_dotenv()
 
 from engine.game_state import (
     load_game_state,
+    load_game_state_safe,
+    GameStateLoadError,
     save_game_state,
     new_game,
     has_save,
@@ -35,6 +38,7 @@ from engine.game_state import (
 )
 from engine.script_loader import (
     set_active_module,
+    set_active_language,
     load_manifest,
     load_story,
     load_chapter,
@@ -45,6 +49,14 @@ from engine.event_processor import process_events, register_known_npcs
 from engine.memory_manager import MemoryManager
 from engine.checkpoint import maybe_trigger_checkpoint
 from engine.turtle_soup_loop import run_lateral_thinking
+from engine.i18n import (
+    load_app_locale,
+    normalize_lang,
+    set_current_language,
+    get_current_language,
+    language_display_name,
+    t,
+)
 
 
 def load_config() -> dict:
@@ -53,40 +65,104 @@ def load_config() -> dict:
         return yaml.safe_load(f)
 
 
-def check_redlines(narrative: str, chapter_data: dict) -> bool:
+def save_config(config: dict) -> None:
+    config_path = os.path.join(PROJECT_DIR, "config.yaml")
+    with open(config_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
+
+
+def _msg(key: str, lang: str | None = None, **kwargs) -> str:
+    return t(key, lang or get_current_language(), **kwargs)
+
+
+def select_language(config: dict) -> str:
+    """启动时选择语言，并按配置决定是否写回默认值。"""
+    i18n_cfg = config.setdefault("i18n", {})
+    default_lang = normalize_lang(i18n_cfg.get("default_language", "zh-Hans"))
+    supported = i18n_cfg.get("supported_languages", ["zh-Hans", "zh-Hant", "en-US"])
+    supported = [normalize_lang(code) for code in supported]
+    startup_select = bool(i18n_cfg.get("startup_select", True))
+    persist_selection = bool(i18n_cfg.get("persist_selection", True))
+    fallback_lang = normalize_lang(i18n_cfg.get("fallback_language", "zh-Hans"))
+
+    load_app_locale(PROJECT_DIR, default_lang, fallback=fallback_lang)
+    set_current_language(default_lang)
+
+    if not startup_select:
+        return default_lang
+
+    print(_msg("language.select_title"))
+    print(_msg("language.default_hint", default_lang=language_display_name(default_lang)))
+    for idx, code in enumerate(supported, start=1):
+        print(
+            _msg(
+                "language.option",
+                index=idx,
+                name=language_display_name(code),
+                code=code,
+            )
+        )
+
+    raw = input("> ").strip()
+    if not raw:
+        return default_lang
+
+    chosen = default_lang
+    if raw.isdigit():
+        i = int(raw) - 1
+        if 0 <= i < len(supported):
+            chosen = supported[i]
+        else:
+            print(_msg("language.invalid"))
+    else:
+        normalized = normalize_lang(raw)
+        if normalized in supported:
+            chosen = normalized
+        else:
+            print(_msg("language.invalid"))
+
+    if persist_selection:
+        i18n_cfg["default_language"] = chosen
+        config["i18n"] = i18n_cfg
+        save_config(config)
+
+    return chosen
+
+
+def check_redlines(narrative: str, chapter_data: dict, language: str) -> bool:
     """检查叙事中是否包含红线关键词。返回 True 表示通过。"""
     keywords = chapter_data.get("chapter", {}).get("redline_keywords", [])
     for kw in keywords:
         if kw in narrative:
-            print(f"[红线检查] 检测到违规关键词「{kw}」，请求重新生成。")
+            print(_msg("rpg.redline", language, keyword=kw))
             return False
     return True
 
 
 def print_banner(game_mode: str, module_name: str) -> None:
-    print("=" * 60)
+    print(_msg("banner.title_line"))
     if game_mode == "lateral_thinking":
-        print(f"       🐢  海龟汤：{module_name}  🐢")
+        print(_msg("banner.turtle.title", module_name=module_name))
     else:
-        print("       ⚔  AI Dungeon Master  ⚔")
-    print("=" * 60)
+        print(_msg("banner.rpg.title"))
+    print(_msg("banner.title_line"))
     if game_mode == "lateral_thinking":
-        print("  提出问题来推理真相。")
-        print("  特殊命令:")
-        print("    /quit   - 退出游戏")
-        print("    /save   - 手动保存")
-        print("    /gates  - 查看 Gate 解锁进度")
-        print("    /help   - 显示帮助")
+        print(_msg("banner.turtle.intro"))
+        print(_msg("banner.special"))
+        print(_msg("cmd.help.quit"))
+        print(_msg("cmd.help.save"))
+        print(_msg("cmd.help.gates"))
+        print(_msg("cmd.help.help"))
     else:
-        print("  输入你的行动来探索这个世界。")
-        print("  特殊命令:")
-        print("    /quit    - 退出游戏")
-        print("    /new     - 重新开始")
-        print("    /state   - 查看当前状态")
-        print("    /save    - 手动保存")
-        print("    /history - 查看近期对话")
-        print("    /help    - 显示帮助")
-    print("=" * 60)
+        print(_msg("banner.rpg.intro"))
+        print(_msg("banner.special"))
+        print(_msg("cmd.help.quit"))
+        print(_msg("cmd.help.new"))
+        print(_msg("cmd.help.state"))
+        print(_msg("cmd.help.save"))
+        print(_msg("cmd.help.history"))
+        print(_msg("cmd.help.help"))
+    print(_msg("banner.title_line"))
     print()
 
 
@@ -98,6 +174,64 @@ def print_narrative(text: str) -> None:
     print()
 
 
+def _build_rpg_opening(chapter_info: dict, language: str) -> str:
+    name = chapter_info.get("name", "Unknown Area")
+    setting = chapter_info.get("setting", "")
+    time_of_day = chapter_info.get("time_of_day", "unknown")
+    atmosphere = chapter_info.get("atmosphere", "unknown")
+
+    if language == "en-US":
+        return (
+            f"📍 {name}\n\n"
+            f"{setting}\n\n"
+            f"The time is {time_of_day}, and the air is filled with {atmosphere}.\n\n"
+            "Your adventure begins — what will you do?"
+        )
+    if language == "zh-Hant":
+        return (
+            f"📍 {name}\n\n"
+            f"{setting}\n\n"
+            f"時間是{time_of_day}，空氣中充滿了{atmosphere}的氣息。\n\n"
+            "你的冒險開始了——你要做什麼？"
+        )
+    return (
+        f"📍 {name}\n\n"
+        f"{setting}\n\n"
+        f"时间是{time_of_day}，空气中充满了{atmosphere}的气息。\n\n"
+        "你的冒险开始了——你要做什么？"
+    )
+
+
+def _handle_corrupted_save(
+    path: str,
+    error: Exception,
+    save_path: str,
+    save_root: str,
+    story_data: dict,
+    language: str,
+    last_loaded_state: dict | None = None,
+) -> dict | None:
+    """处理存档损坏：优先尝试备份，其次回退上次成功状态，最后让上层走新游戏。"""
+    _ = (path, save_root, story_data)
+    print(_msg("system.corrupted_save", language, error=str(error)))
+    print(_msg("system.restore_backup_prompt", language), end="")
+    choice = input().strip().lower()
+    if choice == "y":
+        try:
+            restored = load_game_state(f"{save_path}.bak")
+            print(_msg("system.restore_backup_ok", language))
+            return restored
+        except Exception:  # noqa: BLE001 - 备份失败后继续降级
+            print(_msg("system.corrupted_backup", language))
+            print(_msg("system.restore_backup_fail", language))
+
+    if last_loaded_state is not None:
+        return copy.deepcopy(last_loaded_state)
+
+    print(_msg("system.start_new_after_corrupt", language))
+    return None
+
+
 def _run_rpg(
     config: dict,
     manifest: dict,
@@ -105,10 +239,13 @@ def _run_rpg(
     all_npcs: dict,
     save_path: str,
     memory_file: str,
+    language: str,
 ) -> None:
     """运行现有 RPG 模式主循环。"""
     module_info = manifest.get("module", {})
     entry_chapter = module_info.get("entry_chapter", "chapter_1")
+    world_setting = story_data.get("story", {}).get("world_setting", "奇幻世界")
+    technology_level = story_data.get("story", {}).get("technology_level", "未知")
 
     temperature = config.get("llm", {}).get("temperature", 0.8)
     checkpoint_temperature = config.get("llm", {}).get("temperature_checkpoint", 0.2)
@@ -126,43 +263,68 @@ def _run_rpg(
         summary_min_turns=summary_min_turns,
     )
     is_new_game = False
+    last_loaded_state: dict | None = None
+    save_root = os.path.dirname(save_path)
 
     if has_save(save_path):
-        print("[系统] 发现已有存档，是否继续？(y/n): ", end="")
+        print(_msg("system.load_found", language), end="")
         choice = input().strip().lower()
         if choice == "y":
-            game_state = load_game_state(save_path)
-            memory_manager.load()
-            print("[系统] 存档加载成功。")
+            try:
+                game_state = load_game_state_safe(
+                    save_path,
+                    fallback_path=save_path + ".bak",
+                    on_error=lambda p, e: _handle_corrupted_save(
+                        p,
+                        e,
+                        save_path,
+                        save_root,
+                        story_data,
+                        language,
+                        last_loaded_state,
+                    ),
+                )
+                if game_state is None:
+                    game_state = new_game(story_data)
+                    game_state["world"]["current_chapter"] = entry_chapter
+                    memory_manager.reset()
+                    is_new_game = True
+                    print(_msg("system.new_game", language))
+                else:
+                    last_loaded_state = copy.deepcopy(game_state)
+                    memory_manager.load()
+                    print(_msg("system.load_ok", language))
+            except GameStateLoadError as err:
+                print(_msg("system.corrupted_save", language, error=str(err)))
+                game_state = new_game(story_data)
+                game_state["world"]["current_chapter"] = entry_chapter
+                memory_manager.reset()
+                is_new_game = True
+                print(_msg("system.start_new_after_corrupt", language))
         else:
             game_state = new_game(story_data)
             game_state["world"]["current_chapter"] = entry_chapter
             memory_manager.reset()
             is_new_game = True
-            print("[系统] 开始新游戏。")
+            print(_msg("system.new_game", language))
     else:
         game_state = new_game(story_data)
         game_state["world"]["current_chapter"] = entry_chapter
         memory_manager.reset()
         is_new_game = True
-        print("[系统] 开始新游戏。")
+        print(_msg("system.new_game", language))
+    game_state.setdefault("progress", {})["ui_language"] = language
 
     # 加载当前章节
     if is_new_game:
         current_chapter = entry_chapter
     else:
         current_chapter = game_state["world"].get("current_chapter", entry_chapter)
-    chapter_data = load_chapter(current_chapter)
+    chapter_data = load_chapter(current_chapter, lang=language)
 
     # 打印开场描述
     chapter_info = chapter_data.get("chapter", {})
-    opening = (
-        f"📍 {chapter_info.get('name', '未知之地')}\n\n"
-        f"{chapter_info.get('setting', '')}\n\n"
-        f"时间是{chapter_info.get('time_of_day', '不明')}，"
-        f"空气中充满了{chapter_info.get('atmosphere', '未知')}的气息。\n\n"
-        f"你的冒险开始了——你要做什么？"
-    )
+    opening = _build_rpg_opening(chapter_info, language)
     print_narrative(opening)
 
     # 保存初始状态
@@ -172,14 +334,14 @@ def _run_rpg(
     # 主游戏循环
     while True:
         try:
-            player_input = input("🎮 你的行动 > ").strip()
+            player_input = input(_msg("prompt.action_rpg", language)).strip()
         except (EOFError, KeyboardInterrupt):
-            print("\n[系统] 游戏中断，正在保存...")
+            print("\n" + _msg("system.interrupted", language))
             save_game_state(game_state, save_path)
             memory_manager.save()
             break
         except (UnicodeDecodeError, OSError):
-            print("[系统] 输入包含无法解析的字符，请重新输入。")
+            print(_msg("system.input_invalid", language))
             continue
 
         if not player_input or len(player_input) < 2:
@@ -195,7 +357,7 @@ def _run_rpg(
             if cmd == "/quit":
                 save_game_state(game_state, save_path)
                 memory_manager.save()
-                print("[系统] 游戏已保存。再见，冒险者！")
+                print(_msg("system.save_bye", language))
                 break
             elif cmd == "/state":
                 print("\n" + format_state_summary(game_state) + "\n")
@@ -203,49 +365,44 @@ def _run_rpg(
             elif cmd == "/save":
                 save_game_state(game_state, save_path)
                 memory_manager.save()
-                print("[系统] 游戏已保存。")
+                print(_msg("system.save_ok", language))
                 continue
             elif cmd == "/new":
-                print("[系统] 确认开始新游戏？当前存档将被覆盖。(y/n): ", end="")
+                print(_msg("system.new_confirm", language), end="")
                 confirm = input().strip().lower()
                 if confirm == "y":
                     game_state = new_game(story_data)
                     game_state["world"]["current_chapter"] = entry_chapter
                     memory_manager.reset()
-                    chapter_data = load_chapter(entry_chapter)
+                    game_state.setdefault("progress", {})["ui_language"] = language
+                    chapter_data = load_chapter(entry_chapter, lang=language)
                     chapter_info = chapter_data.get("chapter", {})
-                    opening = (
-                        f"📍 {chapter_info.get('name', '未知之地')}\n\n"
-                        f"{chapter_info.get('setting', '')}\n\n"
-                        f"时间是{chapter_info.get('time_of_day', '不明')}，"
-                        f"空气中充满了{chapter_info.get('atmosphere', '未知')}的气息。\n\n"
-                        f"你的冒险开始了——你要做什么？"
-                    )
+                    opening = _build_rpg_opening(chapter_info, language)
                     save_game_state(game_state, save_path)
                     memory_manager.save()
-                    print("[系统] 新游戏已开始。")
+                    print(_msg("system.new_game", language))
                     print_narrative(opening)
                 else:
-                    print("[系统] 已取消。")
+                    print(_msg("system.new_cancel", language))
                 continue
             elif cmd == "/help":
-                print("  /quit    - 退出游戏")
-                print("  /new     - 重新开始（覆盖存档）")
-                print("  /state   - 查看当前状态")
-                print("  /save    - 手动保存")
-                print("  /history - 查看近期对话")
-                print("  /help    - 显示帮助")
+                print(_msg("cmd.help.quit", language))
+                print(_msg("cmd.help.new", language))
+                print(_msg("cmd.help.state", language))
+                print(_msg("cmd.help.save", language))
+                print(_msg("cmd.help.history", language))
+                print(_msg("cmd.help.help", language))
                 continue
             elif cmd == "/history":
                 for i, entry in enumerate(memory_manager.get_short_term()):
                     print(f"  [{i+1}] 玩家: {entry['player_input'][:50]}...")
                 continue
             else:
-                print(f"[系统] 未知命令: {player_input}")
+                print(_msg("system.unknown_cmd", language, cmd=player_input))
                 continue
 
         # 调用 DM Agent
-        print("[DM 思考中...]")
+        print(_msg("rpg.dm_thinking", language))
 
         narrative, events = generate(
             player_input=player_input,
@@ -256,10 +413,13 @@ def _run_rpg(
             summary_memory=memory_manager.get_summary_text(summary_context_items),
             temperature=temperature,
             max_retries=max_retries,
+            output_language=language,
+            world_setting=world_setting,
+            technology_level=technology_level,
         )
 
         # 红线检查
-        if not check_redlines(narrative, chapter_data):
+        if not check_redlines(narrative, chapter_data, language):
             narrative, events = generate(
                 player_input=player_input,
                 game_state=game_state,
@@ -269,6 +429,9 @@ def _run_rpg(
                 summary_memory=memory_manager.get_summary_text(summary_context_items),
                 temperature=max(0.3, temperature - 0.3),
                 max_retries=max_retries,
+                output_language=language,
+                world_setting=world_setting,
+                technology_level=technology_level,
             )
 
         # 处理事件，更新状态
@@ -277,7 +440,7 @@ def _run_rpg(
             event_summary = ", ".join(
                 f"{e['type']}({e['target']})" for e in events
             )
-            print(f"[事件] {event_summary}")
+            print(_msg("rpg.event_prefix", language, summary=event_summary))
         else:
             game_state["progress"]["turn_count"] += 1
 
@@ -296,17 +459,28 @@ def _run_rpg(
         original_narrative = narrative
         if cp_result:
             print(
-                f"[Checkpoint] {cp_result['checkpoint_id']} -> {cp_result['state']} "
-                f"(confidence={cp_result['confidence']:.2f})"
+                _msg(
+                    "rpg.cp_triggered",
+                    language,
+                    checkpoint_id=cp_result["checkpoint_id"],
+                    state=cp_result["state"],
+                    confidence=cp_result["confidence"],
+                )
             )
             if cp_result.get("consequence"):
                 narrative = f"{narrative}\n\n【剧情推进】{cp_result['consequence']}"
             if cp_result.get("next_chapter"):
                 try:
-                    chapter_data = load_chapter(cp_result["next_chapter"])
-                    print(f"[系统] 进入新章节: {chapter_data.get('chapter', {}).get('name', cp_result['next_chapter'])}")
+                    chapter_data = load_chapter(cp_result["next_chapter"], lang=language)
+                    print(
+                        _msg(
+                            "rpg.chapter_enter",
+                            language,
+                            chapter_name=chapter_data.get("chapter", {}).get("name", cp_result["next_chapter"]),
+                        )
+                    )
                 except FileNotFoundError:
-                    print(f"[系统] 章节 {cp_result['next_chapter']} 尚未编写，继续当前章节。")
+                    print(_msg("rpg.chapter_missing", language, chapter_id=cp_result["next_chapter"]))
                     game_state["world"]["current_chapter"] = current_chapter
 
         # 输出叙事
@@ -315,9 +489,9 @@ def _run_rpg(
         # 更新记忆（即时记忆 + 定期摘要压缩）
         memory_manager.add_turn(player_input=player_input, dm_response=original_narrative)
         if memory_manager.should_compress(game_state["progress"]["turn_count"]):
-            compressed = memory_manager.compress_recent(use_llm=True)
+            compressed = memory_manager.compress_recent(use_llm=True, lang=language)
             if compressed:
-                print("[记忆] 已压缩历史记忆。")
+                print(_msg("rpg.memory_compressed", language))
 
         # 自动保存
         save_game_state(game_state, save_path)
@@ -326,6 +500,16 @@ def _run_rpg(
 
 def main() -> None:
     config = load_config()
+    language = select_language(config)
+    i18n_cfg = config.get("i18n", {})
+    load_app_locale(
+        PROJECT_DIR,
+        language,
+        fallback=i18n_cfg.get("fallback_language", "zh-Hans"),
+    )
+    set_current_language(language)
+    print(_msg("language.selected", language, name=language_display_name(language)))
+
     active_module = config.get("active_module", "北境废墟")
 
     module_dir = os.path.join(PROJECT_DIR, "modules", active_module)
@@ -333,13 +517,14 @@ def main() -> None:
         raise RuntimeError(f"模组目录不存在: {module_dir}")
 
     set_active_module(module_dir)
-    manifest = load_manifest(module_dir)
+    set_active_language(language)
+    manifest = load_manifest(module_dir, lang=language)
     module_info = manifest.get("module", {})
     module_id = module_info.get("id", active_module)
     module_name = module_info.get("name", active_module)
     game_mode = module_info.get("game_mode", "rpg")
 
-    story_data = load_story()
+    story_data = load_story(lang=language)
 
     save_root = os.path.join(PROJECT_DIR, "data", "saves", module_id)
     save_path = os.path.join(save_root, "save_game.json")
@@ -355,10 +540,11 @@ def main() -> None:
             module_dir=module_dir,
             save_path=save_path,
             memory_file=memory_file,
+            language=language,
         )
         return
 
-    all_npcs = load_npcs()
+    all_npcs = load_npcs(lang=language)
     register_known_npcs(set(all_npcs.keys()))
     _run_rpg(
         config=config,
@@ -367,6 +553,7 @@ def main() -> None:
         all_npcs=all_npcs,
         save_path=save_path,
         memory_file=memory_file,
+        language=language,
     )
 
 

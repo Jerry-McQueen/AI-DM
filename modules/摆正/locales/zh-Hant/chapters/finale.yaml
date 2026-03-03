@@ -1,0 +1,14 @@
+chapter:
+  name: "終章：抉擇房間"
+  audit_template: |
+    系統：授權歷史回放
+    {audit_entries}
+    ……
+    你們以為你們在調查。系統把它當作同意。
+  choices:
+    left:
+      label: "關閉左邊（吉姆介面）"
+      description: "切斷執行者/身體主控。暴力停止，但敘事將被永恆封存。"
+    right:
+      label: "關閉右邊（小女孩主宰）"
+      description: "切斷敘事主權。真相回灌，循環瓦解。"

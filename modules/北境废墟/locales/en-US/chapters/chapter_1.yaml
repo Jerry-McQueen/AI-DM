@@ -1,0 +1,9 @@
+chapter:
+  name: "Northern Ruins"
+  setting: "An abandoned castle ruin overgrown with weeds, filled with a decaying smell."
+  atmosphere: "Desolate, oppressive, and full of hidden danger"
+  time_of_day: "Dusk"
+  dm_notes: >
+    This is the opening chapter. Help players learn the world and controls.
+    Keep pacing moderate and leave space for exploration.
+    You may include one simple goblin encounter and one NPC conversation.

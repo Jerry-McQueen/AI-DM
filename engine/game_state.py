@@ -6,11 +6,17 @@ game_state 是整个系统的结构化数据核心，所有模块通过它共享
 import json
 import os
 import copy
+import shutil
+from typing import Callable
 
 
 DEFAULT_SAVE = os.path.join(
     os.path.dirname(__file__), "..", "data", "save_game.json"
 )
+
+
+class GameStateLoadError(Exception):
+    """游戏状态加载失败。"""
 
 
 def load_game_state(path: str = DEFAULT_SAVE) -> dict:
@@ -19,11 +25,50 @@ def load_game_state(path: str = DEFAULT_SAVE) -> dict:
         return json.load(f)
 
 
+def load_game_state_safe(
+    path: str,
+    fallback_path: str | None = None,
+    on_error: Callable[[str, Exception], dict | None] | None = None,
+) -> dict | None:
+    """
+    安全加载游戏状态。
+    优先加载主存档，失败后尝试加载备份；仍失败则交由回调决定降级策略。
+    """
+    main_error: Exception | None = None
+    backup_error: Exception | None = None
+
+    try:
+        return load_game_state(path)
+    except Exception as err:  # noqa: BLE001 - 需要兜住 JSON/IO 等加载失败
+        main_error = err
+
+    if fallback_path:
+        try:
+            return load_game_state(fallback_path)
+        except Exception as err:  # noqa: BLE001 - 继续进入回调处理
+            backup_error = err
+
+    if on_error:
+        return on_error(path, main_error or backup_error or Exception("unknown load error"))
+
+    if backup_error is not None:
+        raise GameStateLoadError(
+            f"load failed: main={main_error!r}; backup={backup_error!r}"
+        ) from backup_error
+    raise GameStateLoadError(f"load failed: main={main_error!r}") from main_error
+
+
 def save_game_state(state: dict, path: str = DEFAULT_SAVE) -> None:
     """将游戏状态写回 JSON 文件。"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
+
+    backup_path = f"{path}.bak"
+    try:
+        shutil.copy2(path, backup_path)
+    except Exception as err:  # noqa: BLE001 - 备份失败不影响主流程
+        print(f"[Warning] save backup failed: {err}")
 
 
 def new_game(story_data: dict) -> dict:

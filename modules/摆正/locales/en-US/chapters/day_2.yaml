@@ -1,0 +1,77 @@
+chapter:
+  name: "Day 2: Basement Layer"
+  soup_text: |
+    Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+    I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+    Two erased pencil marks remain on the margin: per...spec...
+
+    Dad went to town today. At home, there were only me, my brother, Mom, and Uncle Jim.
+    Uncle Jim opened the basement door just a crack, like opening a forbidden book.
+    A short hum came from below, like someone swallowing back a breath.
+    Uncle Jim brought another white dog, smaller than the previous one.
+    Dad said: "It will become family."
+    I heard machine noise from the basement, then a dog's cry, then silence.
+    There was a faint metallic smell from the doorway. A dark red trace sat dry on the stair edge.
+    He placed a key in the back-left corner of the second drawer and covered it with cloth.
+    I shouldn't know that. But I do.
+    A note on the door reads: "Do not feed. Do not stare." with a tiny "J" in the lower right.
+    The handwriting looks exactly like Dad's "flour" in the kitchen ledger.
+  answer_rules:
+    can_answer:
+      - id: "d2_never_together"
+        pattern: "dad.*jim.*same time|never appear together"
+        answer: "Yes"
+        explanation: "Dad and Jim never appear together"
+      - id: "d2_machine_running"
+        pattern: "basement.*machine.*running|device.*running"
+        answer: "Yes"
+        explanation: "The basement device is running"
+      - id: "d2_rules_important"
+        pattern: "do not feed|do not stare|rule.*important"
+        answer: "Yes"
+        explanation: "Those rules are important"
+      - id: "d2_should_not_know"
+        pattern: "shouldn't know|impossible to know|overreach"
+        answer: "Yes"
+        explanation: "Narrative overreach exists"
+      - id: "d2_new_dog"
+        pattern: "jim.*brought.*white dog|new white dog"
+        answer: "Yes"
+        explanation: "Jim brought a new white dog"
+    cannot_answer:
+      - id: "d2_block_identity"
+        pattern: "dad.*is.*jim|jim.*is.*dad"
+        reason: "Insufficient access"
+      - id: "d2_block_rule_target"
+        pattern: "who.*do not feed|who.*do not stare|rule.*target"
+        reason: "Insufficient access"
+      - id: "d2_block_motive"
+        pattern: "jim.*motive|why.*jim"
+        reason: "Insufficient access"
+      - id: "d2_block_transfer"
+        pattern: "consciousness transfer|soul transfer"
+        reason: "Insufficient access"
+  gates:
+    - id: "gate_d2_1"
+      semantic_target: "Whether Dad and Uncle Jim never appear at the same time"
+      expected_answer_code: "YES"
+      required: true
+    - id: "gate_d2_2"
+      semantic_target: "Whether the narrator knows details she should not know"
+      expected_answer_code: "YES"
+      required: false
+  hint_system:
+    echo_hints:
+      - "The tiny 'J' on the note looks rubbed at the edges, as if someone tried to erase ownership."
+      - "The torn ledger scrap with 'flour' peeks out from the drawer again."
+      - "The hum from below pauses for one second, as if something holds its breath."
+    strong_hint: "You don't need the full truth yet. First confirm one thing: do Dad and Jim ever coexist in the same moment?"
+    soft_refusal:
+      - "Ink on the note blooms outward, leaving only 'Do not stare.'"
+      - "A click from below interrupts you, like a latch sliding back into place."
+  transition:
+    continue_prompt: "Continue deeper?"
+    transition_text: |
+      System: Access level +1 (Domestication Layer)
+      The fog is not white but gray. Plaster at the hallway end flakes like salt-soaked skin. A faint rubber smell lingers in the air.
+      The old wall clock stops at the exact moment you turn the page.

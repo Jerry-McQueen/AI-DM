@@ -32,7 +32,7 @@ SYSTEM_PROMPT = """\
 你必须直接输出一个合法的 JSON 对象。禁止输出 ```json 代码块标记、禁止在 JSON 前后添加任何文字。
 
 {
-  "narrative": "（你的叙事文本，使用中文，200-400字，描绘场景、对话、动作结果）",
+  "narrative": "（你的叙事文本，使用目标语言，200-400字，描绘场景、对话、动作结果）",
   "events": [
     {"type": "事件类型", "target": "目标", "value": "值"}
   ]
@@ -57,12 +57,39 @@ SYSTEM_PROMPT = """\
 """
 
 
+def _language_instruction(output_language: str) -> str:
+    """构建输出语言约束。"""
+    if output_language == "en-US":
+        return (
+            "Language requirement:\n"
+            "- The narrative and any natural-language text must be in natural American English.\n"
+            "- Keep JSON keys unchanged."
+        )
+    if output_language == "zh-Hant":
+        return (
+            "語言要求：\n"
+            "- 敘事文本與自然語言內容必須使用繁體中文。\n"
+            "- JSON 欄位鍵名保持不變。"
+        )
+    return (
+        "语言要求：\n"
+        "- 叙事文本与自然语言内容必须使用简体中文。\n"
+        "- JSON 字段键名保持不变。"
+    )
+
+
+def _build_system_prompt(output_language: str) -> str:
+    return f"{SYSTEM_PROMPT}\n\n{_language_instruction(output_language)}"
+
+
 def _build_context(
     game_state: dict,
     chapter_data: dict,
     all_npcs: dict,
     conversation_history: list[dict],
     summary_memory: str = "",
+    world_setting: str = "奇幻世界",
+    technology_level: str = "未知",
 ) -> str:
     """构建 context block：当前状态 + 章节指南 + NPC 信息 + 历史对话摘要。"""
     chapter = chapter_data.get("chapter", {})
@@ -117,7 +144,7 @@ def _build_context(
 技能: {', '.join(player['skills'])}
 
 === 世界观 ===
-世界设定: 中世纪奇幻，冷兵器+魔法。不存在现代科技物品。
+世界设定: {world_setting}。技术水平: {technology_level}。不存在超出设定范围的物品。
 """
     return context
 
@@ -129,9 +156,12 @@ def _build_messages(
     all_npcs: dict,
     conversation_history: list[dict],
     summary_memory: str = "",
+    output_language: str = "zh-Hans",
+    world_setting: str = "奇幻世界",
+    technology_level: str = "未知",
 ) -> list[dict]:
     """构建完整的 messages 列表（system + history + context + user）。"""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [{"role": "system", "content": _build_system_prompt(output_language)}]
 
     for entry in conversation_history:
         messages.append({"role": "user", "content": entry["player_input"]})
@@ -143,6 +173,8 @@ def _build_messages(
         all_npcs,
         conversation_history,
         summary_memory=summary_memory,
+        world_setting=world_setting,
+        technology_level=technology_level,
     )
     user_content = f"{context}\n\n=== 玩家行动 ===\n{player_input}"
     messages.append({"role": "user", "content": user_content})
@@ -159,6 +191,9 @@ def generate(
     summary_memory: str = "",
     temperature: float = 0.8,
     max_retries: int = 3,
+    output_language: str = "zh-Hans",
+    world_setting: str = "奇幻世界",
+    technology_level: str = "未知",
 ) -> tuple[str, list[dict]]:
     """
     调用 DM Agent 生成回复。
@@ -174,6 +209,9 @@ def generate(
         all_npcs,
         conversation_history,
         summary_memory=summary_memory,
+        output_language=output_language,
+        world_setting=world_setting,
+        technology_level=technology_level,
     )
 
     for attempt in range(1, max_retries + 1):

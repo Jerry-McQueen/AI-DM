@@ -2,6 +2,13 @@
 
 active_module: "摆正"  # 当前启用的模组目录名（位于 modules/ 下）
 
+i18n:
+  default_language: "zh-Hans"
+  supported_languages: ["zh-Hans", "zh-Hant", "en-US"]
+  startup_select: true
+  persist_selection: true
+  fallback_language: "zh-Hans"
+
 llm:
   provider: "deepseek"
   model: "deepseek-chat"

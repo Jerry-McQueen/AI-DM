@@ -1,0 +1,73 @@
+chapter:
+  name: "Day 1: Family Layer"
+  soup_text: |
+    Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+    I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+
+    Dad says we should never talk about that day again.
+    He said it was a carriage. The carriage in town was too fast and couldn't stop, so that was why it happened.
+    I wasn't even outside that day, but I still wrote "the carriage was fast," as if I had seen it.
+    I didn't see it, but I wrote what he said anyway, because that sounds more true.
+    The big white dog's collar was washed very clean and hung by the door, its bell silent.
+    The bowl was polished bright too—bright like nothing had happened.
+    Dad won't let me go into the basement, saying the dust there will make me cough.
+    (In tiny letters on the page corner: "Be good, and there will be a reward.")
+    I copied it very neatly, because neat writing makes people feel safe.
+  answer_rules:
+    can_answer:
+      - id: "d1_unreliable"
+        pattern: "narrator.*reliable|diary.*true|diary.*trust|reliable.*narrator"
+        answer: "No"
+        explanation: "The narrator is unreliable"
+      - id: "d1_control"
+        pattern: "reward|obedient|control|be good"
+        answer: "Yes"
+        explanation: "It points to control"
+      - id: "d1_basement"
+        pattern: "basement.*key|basement.*important"
+        answer: "Yes"
+        explanation: "The basement is key"
+      - id: "d1_hearsay"
+        pattern: "carriage.*hearsay|carriage.*told|heard from"
+        answer: "Yes"
+        explanation: "Carriage story is second-hand"
+    cannot_answer:
+      - id: "d1_block_truth"
+        pattern: "carriage.*real|did.*carriage.*happen"
+        reason: "Insufficient access"
+      - id: "d1_block_dog"
+        pattern: "white dog.*dead|dog.*alive"
+        reason: "Insufficient access"
+      - id: "d1_block_jim"
+        pattern: "jim"
+        reason: "Would trigger correction"
+      - id: "d1_block_machine"
+        pattern: "basement.*machine|device"
+        reason: "Insufficient access"
+      - id: "d1_block_family"
+        pattern: "what happened.*mom|what happened.*brother|mom.*dead|brother.*dead"
+        reason: "Insufficient access"
+  gates:
+    - id: "gate_d1_1"
+      semantic_target: "Whether the diary narrator is reliable"
+      expected_answer_code: "NO"
+      required: true
+    - id: "gate_d1_2"
+      semantic_target: "Whether the obedient/reward mechanism points to control"
+      expected_answer_code: "YES"
+      required: false
+  hint_system:
+    echo_hints:
+      - "When you stare at 'I didn't see it,' another erased stroke seems to bleed through from the back page."
+      - "The word 'carriage' is darker than everything else, as if someone pressed down and rewrote it."
+      - "The bell by the door doesn't ring. Only 'be good, and you'll be rewarded' keeps echoing."
+    strong_hint: "The diary keeps dodging one question: are these lines truly eyewitness statements?"
+    soft_refusal:
+      - "That page is damp and wrinkled; the key words are blurred out."
+      - "As you push further, the bell rings once and the second half of the thought is cut off."
+  transition:
+    continue_prompt: "Continue deeper?"
+    transition_text: |
+      System: Access level +1 (Basement Layer)
+      As you close the diary, the room smells colder, like water drawn from a deep well. The floorboards echo emptier, as if there is more than foundation below.
+      The room temperature drops another degree. The fire has not changed, but your shadows are longer.

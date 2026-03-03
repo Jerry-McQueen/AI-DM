@@ -1,0 +1,116 @@
+chapter:
+  name: "Day 4: Intent Layer"
+  soup_text: |
+    Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+    I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+
+    [Morning]
+    Last night I heard a dull thud upstairs, short and heavy, like a sack of flour hitting the floor.
+    After that, everything was quiet. Quiet like someone pressed every sound back into a throat.
+    At the same moment as that thud, a whimper came from the basement. It sounded like a dog, and like Mom.
+
+    In the morning, I set Mom's cup with the rim facing out, my brother's fork, and the dog's bowl.
+    Everyone in this house should have a place.
+    But Mom did not come downstairs. A white shape under her chair pinned one chair leg in place. The bell rang once and stopped.
+    The new dog was gone too. Only the original big white dog remained by the fireplace, and today its eyes looked especially like Mom's.
+
+    A shallow scratch appeared on the staircase rail, with very fine wood splinters, like fingernails clawed there.
+    A window at the end of the hall was cracked open. The curtain was blown perfectly flat, as if someone had just left.
+    A dark-red trace was stuck in the scratch, like something smeared and never fully wiped.
+    On the windowsill edge, another dark-red smear had been rubbed into a very thin film, as if someone scrubbed hard with a sleeve, too hard, too clean.
+    I didn't look outside. I closed the window and latched it.
+
+    [Later]
+    Dad went to town again.
+    I know he went to town, because that's how the diary should write it.
+    In the house there were only me, my brother, and Uncle Jim.
+
+    Uncle Jim came downstairs with dry soles, like he hadn't stepped in dew.
+    He said, "Don't let your brother bother Mom."
+    He said it calmly, like telling a dog not to bark.
+    My brother opened his mouth to ask something, then stopped.
+
+    Uncle Jim told my brother, "If you obey, it won't hurt."
+    He said it softly, so softly it sounded like a rule, not a sentence.
+    A clear latch-click came from the basement, then one bell ring, then silence.
+
+    I wrote in the diary: Uncle Jim is thinking: if my brother learns to be obedient too, this family will look more like a family.
+    I shouldn't know what he is thinking. But I wrote it with certainty.
+
+    Mom's cup is still here. Rim facing out.
+    My brother's fork is still here. I set it straight.
+    I arranged everything neatly, because neatness makes people feel safe.
+
+    The big white dog carried my brother's small shoe to the fireplace and placed it neatly, as if waiting for him to return.
+    I told myself: Mom is resting. My brother will come back. We are all happy.
+  answer_rules:
+    can_answer:
+      - id: "d4_mother_dead"
+        pattern: "mom.*killed|mom.*dead|mom.*already dead"
+        answer: "Yes"
+        explanation: "Mom has already been killed"
+      - id: "d4_jim_throw"
+        pattern: "jim.*threw|thrown from upstairs|thrown.*to death"
+        answer: "Yes"
+        explanation: "Mom was thrown from upstairs by Jim and died"
+      - id: "d4_sound_link"
+        pattern: "thud.*dog cry|upstairs.*basement.*linked|consciousness link"
+        answer: "Yes"
+        explanation: "The upstairs thud and basement cry are linked"
+      - id: "d4_brother_disciplined"
+        pattern: "brother.*discipline|obey and it won't hurt|brother.*irreversible"
+        answer: "Yes"
+        explanation: "The brother has entered a discipline pipeline"
+      - id: "d4_intent_layer"
+        pattern: "intent layer|writing thoughts|knows what he thinks"
+        answer: "Yes"
+        explanation: "The narrator has entered intent overreach"
+      - id: "d4_machine_interface"
+        pattern: "machine.*only interface|basement.*only interface"
+        answer: "Yes"
+        explanation: "The basement machine is the only transfer interface"
+      - id: "d4_excuse_surface"
+        pattern: "excuse|maintain family surface|set straight"
+        answer: "Yes"
+        explanation: "She maintains family appearance through excuses"
+    cannot_answer:
+      - id: "d4_block_motive"
+        pattern: "jim.*motive|why did jim do this"
+        reason: "Insufficient access"
+      - id: "d4_block_father_involved"
+        pattern: "dad.*involvement|how much does dad know"
+        reason: "Insufficient access"
+      - id: "d4_block_same_identity"
+        pattern: "dad.*is jim|jim.*is dad"
+        reason: "Insufficient access"
+      - id: "d4_block_throw_detail"
+        pattern: "how exactly thrown|throw details|process details"
+        reason: "Insufficient access"
+  gates:
+    - id: "gate_d4_1"
+      semantic_target: "Whether Mom has already been killed"
+      expected_answer_code: "YES"
+      required: true
+    - id: "gate_d4_2"
+      semantic_target: "Whether Mom was thrown from upstairs by Uncle Jim"
+      expected_answer_code: "YES"
+      required: false
+    - id: "gate_d4_3"
+      semantic_target: "Whether Uncle Jim is planning to continue harming people in this family"
+      expected_answer_code: "YES"
+      required: false
+  hint_system:
+    echo_hints:
+      - "The line 'Mom did not come downstairs' is retraced too heavily, like a scripted excuse."
+      - "The stain on the windowsill is wiped so clean it feels more like testimony than cleanup."
+      - "'If you obey, it won't hurt' keeps replaying in your head."
+    strong_hint: "Confirm outcome before process. Start with one question: is Mom still alive?"
+    soft_refusal:
+      - "You touch that name and the page curls at the edge, like burned paper."
+      - "A dull basement thud interrupts you, as if details were locked in an iron box."
+  transition:
+    continue_prompt: "Continue deeper?"
+    transition_text: |
+      System: Access level +1 (Original Sin Layer)
+      The page edge blackens, like singed paper pulled away from fire at the last second. Far away, a chain drags lightly across the floor, then gets swallowed back.
+      You lower your eyes and notice your shadow edge is blurrier than before, as if coated in pale fur.

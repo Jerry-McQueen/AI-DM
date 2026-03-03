@@ -1,0 +1,20 @@
+chapter:
+  name: "Finale: The Choice Room"
+  soup_text: |
+    You enter a room that is half operating theater, half chapel. Two mental-link machines stand side by side, polished as if untouched.
+    "Uncle Jim" sits on the left; "the girl" sits on the right. Both are quiet, waiting for your command.
+    You may shut down only one machine. One cut is final; the other side gains full control.
+    A split dog tag hangs beside each machine. When merged, it does not reveal a name—only a worn fragment: "...family".
+    You sense what this means: shut down the left, and the household freezes forever at this shape; shut down the right, and truth returns with irreversible emptiness.
+  audit_template: |
+    System: Authorization History Replay
+    {audit_entries}
+    ...
+    You thought this was an investigation. The system logged it as consent.
+  choices:
+    left:
+      label: "Shut Down Left (Jim Interface)"
+      description: "Cut off the executor/body control. Violence stops, but the narrative lock remains forever."
+    right:
+      label: "Shut Down Right (Girl Core)"
+      description: "Cut off narrative authority. Truth floods back and the loop collapses."

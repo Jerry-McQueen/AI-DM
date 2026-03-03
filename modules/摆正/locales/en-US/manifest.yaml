@@ -1,0 +1,24 @@
+module:
+  name: "Set Straight"
+  description: "A lateral-thinking mystery about family, memory, and guilt"
+  lateral_thinking:
+    template_text: |
+      Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+      I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+    opening_text: |
+      You arrive at a remote countryside farmhouse as investigators. The road narrows and the wind smells of damp soil.
+      There is only one household within miles.
+      Neighbors say this family has been quiet for days—too quiet, as if they were not asleep but "arranged."
+      You push the door open. No one is inside.
+      But everything is ordered: cups facing out, chairs aligned, a tabletop polished to a shine.
+      A diary lies on the table, written in a little girl's unnaturally neat hand.
+      When you turn to the first page, a steady hum rises from the basement—not from below, but right beside your ears.
+      A cold voice says:
+      "Ask."
+      "I only answer: Yes, No, or Cannot tell now."
+      "As you approach the truth, the diary will lead you forward."
+      "Do not make me explain. Things that should not exist will be erased by this diary—"
+      "Including you."
+      "Including me."
+      Confirm the rule: I only answer Yes, No, or Cannot tell now.
+      If you accept, turn the page.

@@ -1,0 +1,116 @@
+chapter:
+  name: "Day 5: Original Sin Layer"
+  soup_text: |
+    Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+    I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+
+    -- (I) Original Sin --
+    I dreamed the big white dog fell from a high place.
+    White scattered in the air, like a shaken cloud;
+    when it hit the ground, a forbidden dark color flashed for an instant,
+    like a stain that hot water thins but never removes.
+    Then I woke up and told myself it was only a dream.
+
+    The truth is, no carriage came that day.
+    I wrote "carriage" because that sounded more like an accident.
+    The truth is, I did not see it.
+    I only wrote what Dad told me to write.
+
+    I wrote "Uncle Jim" very clearly,
+    because a clear villain can block a lot of blurry things for me.
+
+    Jim is Dad.
+    Jim is me.
+    Jim is bad.
+
+    The big white dog is the bad one.
+    Because if it did not exist, I would not want so badly to bring it back.
+
+    But I want a family.
+    I want the big white dog.
+    I want Dad, Mom, and my brother.
+
+    -- (II) Cycle --
+    Every day, a new white dog arrives.
+    Every day, they become family.
+    Then at night, they fall again.
+    I can no longer tell which "yesterday" this is.
+
+    As long as I keep writing "we are happy,"
+    happiness can become true.
+
+    I place Mom's cup, my brother's fork, and the dog's bowl.
+    If everything is set straight, the family will come back.
+  answer_rules:
+    can_answer:
+      - id: "d5_carriage_false"
+        pattern: "carriage.*false|no carriage came|carriage.*fabricated"
+        answer: "Yes"
+        explanation: "The carriage story is false"
+      - id: "d5_dog_fall_me"
+        pattern: "dog fall.*me|white dog.*related to me"
+        answer: "Yes"
+        explanation: "The dog's fall is related to the narrator"
+      - id: "d5_jim_scapegoat"
+        pattern: "jim.*scapegoat|jim.*label|clear villain"
+        answer: "Yes"
+        explanation: "Jim is framed as a scapegoat label"
+      - id: "d5_authorize"
+        pattern: "enabled|authorized|allowed"
+        answer: "Yes"
+        explanation: "The original self did enable the violence"
+      - id: "d5_cycle"
+        pattern: "new dog every day|daily cycle|fall at night"
+        answer: "Yes"
+        explanation: "A repeating new-dog cycle exists"
+      - id: "d5_dog_consciousness"
+        pattern: "dog.*carrying.*consciousness|human mind in dog|family.*white dog body"
+        answer: "Yes"
+        explanation: "Dogs carry family consciousness"
+      - id: "d5_jim_is_father"
+        pattern: "jim.*dad|dad.*jim"
+        answer: "Yes"
+        explanation: "Jim is Dad"
+      - id: "d5_jim_is_i"
+        pattern: "jim.*me|me.*jim"
+        answer: "Yes"
+        explanation: "Jim and 'I' are same-origin"
+    cannot_answer:
+      - id: "d5_block_audit"
+        pattern: "accomplice|audit replay|authorization history"
+        reason: "Revealed in finale"
+      - id: "d5_block_final_machine_meaning"
+        pattern: "meaning of two machines|left and right machine meaning|shutdown consequences"
+        reason: "Revealed in finale"
+  gates:
+    - id: "gate_d5_1"
+      semantic_target: "Whether the carriage narrative is invalid"
+      expected_answer_code: "YES"
+      required: true
+    - id: "gate_d5_2"
+      semantic_target: "Whether the big white dog's fall is related to the narrator"
+      expected_answer_code: "YES"
+      required: false
+    - id: "gate_d5_3"
+      semantic_target: "Whether Jim was constructed as a scapegoat role"
+      expected_answer_code: "YES"
+      required: false
+    - id: "gate_d5_4"
+      semantic_target: "Whether there is a cycle of new dogs every day and nighttime execution"
+      expected_answer_code: "YES"
+      required: false
+  hint_system:
+    echo_hints:
+      - "The line 'No carriage came' looks indented, as if pressed by a fingertip."
+      - "'Jim is Dad. Jim is me.' has one ink drop between the lines, like a tear."
+      - "The word 'every day' appears too many times to be casual; it reads like ritual."
+    strong_hint: "This page starts with one anchor question: is the carriage story true at all?"
+    soft_refusal:
+      - "When you touch the ending too soon, the diary flips itself back to page one."
+      - "The hum behind the wall cuts out for a second, as if you are not allowed to see the choice yet."
+  transition:
+    continue_prompt: "Continue to the final choice?"
+    transition_text: |
+      System: Final Decision Interface — Online
+      The diary edge blackens, like paper singed and pulled away in time. From far away, you hear a chain drag lightly across the floor, then get swallowed back.
+      You suddenly understand: shut down the left side and the fireplace stays frozen in this moment forever; shut down the right side and the empty bowl on the table stays empty forever.

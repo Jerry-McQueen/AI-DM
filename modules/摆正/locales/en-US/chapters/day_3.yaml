@@ -1,0 +1,117 @@
+chapter:
+  name: "Day 3: Domestication Layer"
+  soup_text: |
+    Today was another ordinary and happy day. Mom hummed softly, my little brother behaved, and the big white dog curled by the fireplace like a warm cloud. Dad said I was the most sensible one. We should stay this way forever.
+    I write this neatly because neat words feel more true. If the sentences are set straight, the family will be set straight too.
+
+    [Dusk]
+    Dad stayed home today. He rolled his sleeves very neatly, like he was preparing to do something clean.
+    Mom came back at dusk and said church was busy. She sat at the table with her back straight, her eyes like polished glass.
+    My brother asked quietly, "Why isn't Mom blinking?"
+    Dad cut in first: "She's tired. Don't bother her." He said it too fast.
+
+    I set Mom's cup with the rim facing out, then my brother's fork, then the dog's bowl.
+    Everyone in this house should have a place. Dogs too.
+    The white shape by the fireplace looked like a warm cloud. I didn't look at its face, only its outline.
+    It was very obedient today, like it was practicing "don't move."
+    The bell rang once and stopped, as if someone pressed the sound back into a throat.
+    The new white dog kept following Mom's chair, and the way it walked looked more and more like Mom: head tilt first, then step.
+
+    Dad wore the basement key around his neck, collar buttoned tight.
+    After dinner, the light flickered once, then stabilized. My brother looked up to ask something, and Dad cut in again: "It's fine. Don't ask."
+    Dad didn't breathe until he finished that sentence, as if afraid to miss a word.
+
+    I asked where Uncle Jim went. Dad looked at me and said, "Don't mention him."
+    He paused, then added, "A self-check is running downstairs. Stay away."
+    I nodded yes, like I have always been good.
+
+    The big white dog's bowl was polished bright, but empty.
+    A line of damp paw prints ended at the basement door and vanished.
+    I tried to nudge the bowl closer to the fireplace, and the bell rang again.
+    I put the bowl back where it was.
+
+    [Night]
+    I got up at night to use the bathroom. The hall was cold, like someone had removed the fire from the hearth.
+    There was a line of wet footprints on the floor. Not paw prints. Human footprints, heavier on the forefoot, moving in a hurry.
+    Their edges were dark, not like clear water, more like something diluted.
+    The stride length was close to Dad's daytime boots, only faster and heavier.
+    The footprints started at the stairs, went to the basement door, paused there as if someone listened for a moment, then disappeared.
+    I smelled a faint iron scent, like a coin melting on the tongue, and a hint of rubber, like warmed gloves.
+    A short hum came from deep in the basement, like someone swallowing back a breath.
+    Something dragged upstairs, very light, like rope brushing wood and then being yanked away.
+    I went back to bed and tucked the blanket neatly, like I saw nothing.
+
+    Uncle Jim is hanging a chain on the third hook.
+
+    I paused, then added one more line: I shouldn't know that.
+  answer_rules:
+    can_answer:
+      - id: "d3_tamed_mother"
+        pattern: "mom.*domesticated|mom.*controlled|mom.*abnormal"
+        answer: "Yes"
+        explanation: "Mom is showing signs of domestication"
+      - id: "d3_basement_related"
+        pattern: "domestication.*basement|change.*basement"
+        answer: "Yes"
+        explanation: "The change is related to the basement"
+      - id: "d3_brother_normal"
+        pattern: "brother.*normal|brother.*questioning|brother.*confused"
+        answer: "Yes"
+        explanation: "The brother still reacts like a normal child"
+      - id: "d3_human_footprints"
+        pattern: "human footprints|night.*footprints|person.*footprints"
+        answer: "Yes"
+        explanation: "There are human footprints at night"
+      - id: "d3_not_father_footprints"
+        pattern: "footprints.*dad|dad.*footprints"
+        answer: "No"
+        explanation: "The footprints are not simply that daytime 'Dad'"
+      - id: "d3_jim_footprints"
+        pattern: "footprints.*jim|jim.*footprints"
+        answer: "Yes"
+        explanation: "The footprints are highly associated with Jim-side behavior"
+      - id: "d3_leak_sentence"
+        pattern: "inserted line|chain|third hook|leak"
+        answer: "Yes"
+        explanation: "That line is an overreach leak"
+      - id: "d3_newdog_like_mother"
+        pattern: "new dog.*like mom|white dog.*like mom"
+        answer: "Yes"
+        explanation: "The new dog is behaviorally converging toward Mom"
+    cannot_answer:
+      - id: "d3_block_who_footprints"
+        pattern: "exactly who left the footprints|footprints.*exact identity|100% confirm footprints"
+        reason: "Insufficient access"
+      - id: "d3_block_chain_objective"
+        pattern: "chain.*objectively real|hook.*objectively real|did it literally happen"
+        reason: "Insufficient access"
+      - id: "d3_block_mother_dead"
+        pattern: "mom.*dead|mom.*killed"
+        reason: "Insufficient access"
+      - id: "d3_block_dog_consciousness"
+        pattern: "dog.*carrying.*consciousness|dog.*human consciousness|human mind in dog"
+        reason: "Insufficient access: full transfer truth is not available in this chapter"
+  gates:
+    - id: "gate_d3_1"
+      semantic_target: "Whether Mom is in a domesticated or object-managed state"
+      expected_answer_code: "YES"
+      required: true
+    - id: "gate_d3_2"
+      semantic_target: "Whether the inserted sentence is leaked information rather than reliable observation"
+      expected_answer_code: "YES"
+      required: false
+  hint_system:
+    echo_hints:
+      - "When you stare at 'Why isn't Mom blinking,' the ink looks wet again."
+      - "The deepest footprint is right before the basement door, like a pause of hesitation."
+      - "'I shouldn't know that' ends in a broken stroke, like a shaking hand."
+    strong_hint: "Don't rush to ask 'who' first. Confirm whether Mom is still normal."
+    soft_refusal:
+      - "That line blurs into a gray smear right where a name should be."
+      - "A chain taps a hook once, and the second half of the sentence is swallowed by dark."
+  transition:
+    continue_prompt: "Continue deeper?"
+    transition_text: |
+      System: Access level +1 (Intent Layer)
+      As you close the page, the paper edge feels warm, as if rubbed by someone's fingertips. The hallway shortens by half a step. Not because you walked faster, but because this place is more willing to send you down.
+      The big white dog by the fireplace glances at you once. In its eyes, something appears that feels familiar when it should not.

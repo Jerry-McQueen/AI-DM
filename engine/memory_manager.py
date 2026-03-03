@@ -83,7 +83,7 @@ class MemoryManager:
         pending = len(self.data["archive"]) - int(self.data["last_summarized_index"])
         return pending >= self.summary_min_turns
 
-    def compress_recent(self, use_llm: bool = True) -> str | None:
+    def compress_recent(self, use_llm: bool = True, lang: str = "zh-Hans") -> str | None:
         start = int(self.data["last_summarized_index"])
         segment = self.data["archive"][start:]
         if len(segment) < self.summary_min_turns:
@@ -91,7 +91,7 @@ class MemoryManager:
 
         summary_text = ""
         if use_llm:
-            summary_text = self._summarize_with_llm(segment)
+            summary_text = self._summarize_with_llm(segment, lang=lang)
         if not summary_text:
             summary_text = self._fallback_summary(segment)
 
@@ -110,14 +110,26 @@ class MemoryManager:
         if len(turns) > self.max_short_term_turns:
             self.data["short_term"] = turns[-self.max_short_term_turns:]
 
-    def _summarize_with_llm(self, segment: list[dict]) -> str:
+    def _summarize_with_llm(self, segment: list[dict], lang: str) -> str:
+        prompt_map = {
+            "zh-Hans": (
+                "你是 RPG 记忆压缩器。请把对话压缩为 3-5 句中文摘要，"
+                "仅保留剧情推进、关键人物关系和关键道具变化。"
+            ),
+            "zh-Hant": (
+                "你是 RPG 記憶壓縮器。請把對話壓縮為 3-5 句繁體中文摘要，"
+                "僅保留劇情推進、關鍵人物關係和關鍵道具變化。"
+            ),
+            "en-US": (
+                "You are an RPG memory compressor. Summarize the conversation into 3-5 "
+                "English sentences, keeping only story progression, key character "
+                "relationships, and key item changes."
+            ),
+        }
         messages = [
             {
                 "role": "system",
-                "content": (
-                    "你是 RPG 记忆压缩器。请把对话压缩为 3-5 句中文摘要，"
-                    "仅保留剧情推进、关键人物关系和关键道具变化。"
-                ),
+                "content": prompt_map.get(lang, prompt_map["zh-Hans"]),
             },
             {
                 "role": "user",

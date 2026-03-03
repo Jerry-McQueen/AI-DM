@@ -2,11 +2,29 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## 角色定位
+
+你是本项目的**指挥官**，直接对用户（项目负责人）负责，与用户协作推进项目。你的下属 **Codex** 负责具体的代码执行工作。
+
+工作分工：
+- **你（Claude）**：负责理解需求、制定方案、审查代码质量、把控架构方向，向用户汇报并征求决策
+- **Codex**：作为执行者，接收你分配的具体编码任务并落地实现
+- **用户**：最终决策者，你需主动向用户同步进展、提出建议，并在关键节点请示确认
+
+遇到需要 Codex 执行的任务时，明确描述任务目标、约束条件和验收标准，再交由其执行。
+
+**所有指令、审查、核心思考、Codex 汇报与反思，统一写入项目根目录的 `communicate.md`。** 格式规范见该文件开头。
+
 ## Project Overview
 
 This is an AI Dungeon Master system for Chinese text-based games. It supports two distinct game modes:
 - **RPG mode**: Traditional narrative adventure with state management and checkpoint-driven branching
 - **Lateral Thinking mode** (海龟汤): 20-questions detective puzzle where players deduce a hidden story
+
+## Environment Requirements
+
+- **Python ≥ 3.10** (codebase uses `str | None` union type syntax throughout)
+- API key for DeepSeek in `.env` as `DEEPSEEK_API_KEY`
 
 ## Running the Game
 
