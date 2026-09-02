@@ -82,3 +82,4 @@ rpg:
   chapter_enter: "[系統] 進入新章節: {chapter_name}"
   chapter_missing: "[系統] 章節 {chapter_id} 尚未編寫，繼續當前章節。"
   redline: "[紅線檢查] 檢測到違規關鍵詞「{keyword}」，請求重新生成。"
+  level_up_available: "[升級] 你升到了 {level} 級！請選擇升級選項（/state 查看狀態）。"

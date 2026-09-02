@@ -16,10 +16,7 @@ from engine.game_state import (
 from engine.memory_manager import MemoryManager
 from engine.script_loader import load_chapter, load_npcs
 from engine.i18n import t, get_current_language
-from engine.turtle_soup_agent import (
-    judge_question,
-    answer_code_from_expected,
-)
+from engine.turtle_soup_core import process_question_core, ensure_lateral_progress
 
 
 def _print_block(text: str) -> None:
@@ -40,31 +37,6 @@ def _print_help() -> None:
     print(_msg("cmd.help.save"))
     print(_msg("cmd.help.gates"))
     print(_msg("cmd.help.help"))
-
-
-def _ensure_lateral_progress(progress: dict) -> None:
-    progress.setdefault("access_level", 0)
-    progress.setdefault("gates_unlocked", {})
-    progress.setdefault("qa_log", [])
-    progress.setdefault("continue_decisions", [])
-    progress.setdefault("turn_count", 0)
-    progress.setdefault("chapter_question_count", {})
-    progress.setdefault("chapter_miss_streak", {})
-    progress.setdefault("chapter_echo_index", {})
-    progress.setdefault("chapter_soft_refusal_index", {})
-
-
-def _required_gates(chapter_data: dict) -> list[dict]:
-    chapter = chapter_data.get("chapter", {})
-    return [g for g in chapter.get("gates", []) if g.get("required", False)]
-
-
-def _all_gates_unlocked(chapter_data: dict, gates_unlocked: dict, chapter_id: str) -> bool:
-    required = _required_gates(chapter_data)
-    if not required:
-        return True
-    unlocked_map = gates_unlocked.get(chapter_id, {})
-    return all(unlocked_map.get(g.get("id"), False) for g in required)
 
 
 def _format_gate_status(chapter_data: dict, gates_unlocked: dict, chapter_id: str) -> str:
@@ -108,72 +80,6 @@ def _resolve_final_choice(raw: str) -> str | None:
     if ("右" in raw) or text in {"right", "r"}:
         return "right"
     return None
-
-
-def _locked_required_gates(chapter_data: dict, progress: dict, chapter_id: str) -> list[dict]:
-    chapter = chapter_data.get("chapter", {})
-    unlocked_map = progress.get("gates_unlocked", {}).get(chapter_id, {})
-    return [
-        g
-        for g in chapter.get("gates", [])
-        if g.get("required", False) and not unlocked_map.get(g.get("id"), False)
-    ]
-
-
-def _default_echo_hint(locked_required: list[dict]) -> str:
-    if not locked_required:
-        return _msg("turtle.hint.default_generic")
-    target = locked_required[0].get("semantic_target", "")
-    if target:
-        return _msg("turtle.hint.target_hint", target=target[:18])
-    return _msg("turtle.hint.repeat_line")
-
-
-def _maybe_show_adaptive_hint(chapter_data: dict, progress: dict, chapter_id: str) -> None:
-    """连续失配时触发回音/强提示，避免玩家长时间卡关。"""
-    miss = progress.get("chapter_miss_streak", {}).get(chapter_id, 0)
-    if miss < 2:
-        return
-
-    locked_required = _locked_required_gates(chapter_data, progress, chapter_id)
-    if not locked_required:
-        return
-
-    hint_cfg = chapter_data.get("chapter", {}).get("hint_system", {})
-    echo_hints = hint_cfg.get("echo_hints", [])
-    strong_hint = hint_cfg.get("strong_hint", "")
-
-    # 连续 2 次失配给“线索回音”；连续 3 次给“强提示”。
-    if miss % 3 == 0:
-        text = strong_hint or _default_echo_hint(locked_required)
-        print(f"\n    ——{text}\n")
-        return
-
-    if miss % 2 == 0:
-        if echo_hints:
-            idx_map = progress.setdefault("chapter_echo_index", {})
-            idx = idx_map.get(chapter_id, 0)
-            text = echo_hints[idx % len(echo_hints)]
-            idx_map[chapter_id] = idx + 1
-        else:
-            text = _default_echo_hint(locked_required)
-        print(f"\n    ——{text}\n")
-
-
-def _maybe_show_soft_refusal(chapter_data: dict, progress: dict, chapter_id: str, answer: str) -> None:
-    """拒答时补一条柔性氛围反馈，降低“纯阻断”挫败感。"""
-    if answer != "BLOCK":
-        return
-
-    soft_lines = chapter_data.get("chapter", {}).get("hint_system", {}).get("soft_refusal", [])
-    if not soft_lines:
-        return
-
-    idx_map = progress.setdefault("chapter_soft_refusal_index", {})
-    idx = idx_map.get(chapter_id, 0)
-    text = soft_lines[idx % len(soft_lines)]
-    idx_map[chapter_id] = idx + 1
-    print(f"    （{text}）")
 
 
 def _inject_npc_summary(chapter_data: dict, all_npcs: dict) -> None:
@@ -309,7 +215,7 @@ def run_lateral_thinking(
         print(_msg("system.new_game"))
 
     progress = game_state.setdefault("progress", {})
-    _ensure_lateral_progress(progress)
+    ensure_lateral_progress(progress)
     progress["ui_language"] = language
 
     all_npcs = load_npcs(module_dir=module_dir, lang=language)
@@ -368,7 +274,7 @@ def run_lateral_thinking(
                 print(_msg("system.save_ok"))
                 continue
             if cmd == "/state":
-                print("\n" + format_state_summary(game_state) + "\n")
+                print("\n" + format_state_summary(game_state, lang=language) + "\n")
                 continue
             if cmd == "/gates":
                 print("\n" + _format_gate_status(chapter_data, progress.get("gates_unlocked", {}), current_chapter_id) + "\n")
@@ -379,70 +285,29 @@ def run_lateral_thinking(
             print(_msg("system.unknown_cmd", cmd=player_input))
             continue
 
-        result = judge_question(
+        core = process_question_core(
             player_question=player_input,
             chapter_data=chapter_data,
-            qa_history=progress.get("qa_log", []),
+            progress=progress,
             story_truth=story_truth,
-            gates_unlocked=progress.get("gates_unlocked", {}),
+            memory_manager=memory_manager,
+            language=language,
             temperature=0.2,
             max_retries=config.get("game", {}).get("max_retries", 3),
-            output_language=language,
         )
 
-        narration = result.get("narration", "")
+        narration = core["narration"]
         if narration:
             print(f"\n    {narration}")
-        print("\n" + _msg("turtle.answer_wrap", answer=result["answer_text"]) + "\n")
+        print("\n" + _msg("turtle.answer_wrap", answer=core["answer_text"]) + "\n")
 
-        qa_entry = {
-            "question": player_input,
-            "answer": result["answer_text"],
-            "answer_code": result["answer_code"],
-            "day": current_chapter_id,
-            "rule": result.get("matched_rule_id"),
-        }
-        progress.setdefault("qa_log", []).append(qa_entry)
-        progress["turn_count"] = int(progress.get("turn_count", 0)) + 1
-        chapter_questions = progress.setdefault("chapter_question_count", {})
-        chapter_questions[current_chapter_id] = chapter_questions.get(current_chapter_id, 0) + 1
+        if core["newly_unlocked"]:
+            print(_msg("turtle.gate_unlocked", gate_id=core["gate_triggered"]))
 
-        memory_text = result["answer_text"]
-        if narration:
-            memory_text = f"{memory_text} | {narration}"
-        memory_manager.add_turn(player_input=player_input, dm_response=memory_text)
+        if core["hint"]:
+            print(f"\n    ——{core['hint']}\n")
 
-        unlocked_gate_this_turn = False
-        gate_id = result.get("gate_triggered")
-        gate_lookup = {g.get("id"): g for g in chapter.get("gates", [])}
-        if gate_id and gate_id in gate_lookup:
-            gate_def = gate_lookup[gate_id]
-            expected_code = answer_code_from_expected(
-                expected_answer=gate_def.get("expected_answer"),
-                expected_code=gate_def.get("expected_answer_code"),
-            )
-            if result["answer_code"] == expected_code:
-                unlocked_gate_this_turn = True
-                chapter_map = progress.setdefault("gates_unlocked", {}).setdefault(current_chapter_id, {})
-                if not chapter_map.get(gate_id, False):
-                    chapter_map[gate_id] = True
-                    print(_msg("turtle.gate_unlocked", gate_id=gate_id))
-
-        miss_map = progress.setdefault("chapter_miss_streak", {})
-        if unlocked_gate_this_turn:
-            miss_map[current_chapter_id] = 0
-        else:
-            miss_map[current_chapter_id] = int(miss_map.get(current_chapter_id, 0)) + 1
-
-        _maybe_show_soft_refusal(
-            chapter_data=chapter_data,
-            progress=progress,
-            chapter_id=current_chapter_id,
-            answer=result["answer_code"],
-        )
-        _maybe_show_adaptive_hint(chapter_data, progress, current_chapter_id)
-
-        if _all_gates_unlocked(chapter_data, progress.get("gates_unlocked", {}), current_chapter_id):
+        if core["chapter_clearable"]:
             transition = chapter.get("transition", {})
             if transition.get("ask_continue", False):
                 prompt = transition.get("continue_prompt", _msg("prompt.continue_default"))

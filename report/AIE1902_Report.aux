@@ -1,0 +1,50 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand*\HyPL@Entry[1]{}
+\HyPL@Entry{0<</S/D>>}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}System Overview}{1}{section.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Module selection (left: RPG module ``North Ruins''; right: Lateral Thinking module) with the API settings entry in the header.}}{1}{figure.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Core Modules}{1}{section.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Character creation: 2024 backgrounds grant ability bonuses and Origin feats; ability scores use roll, 27-point buy (with an allocator UI), or custom entry.}}{2}{figure.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Game in progress: chat on the left; the right panel shows the character sheet (HP/AC/XP/six abilities), equipment slots, and the auditable dice log.}}{3}{figure.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces WebSocket protocol. The dice log in \texttt  {game\_response} is redacted for secret rolls; the full log is served only by the DM-view REST endpoint.}}{3}{table.1}\protected@file@percent }
+\newlabel{tab:ws}{{1}{3}{WebSocket protocol. The dice log in \texttt {game\_response} is redacted for secret rolls; the full log is served only by the DM-view REST endpoint}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}The D\&D 5e (2024) Rules Engine}{3}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Dice, Combat, and Secret Rolls}{3}{subsection.4.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 2014 vs.\ 2024 rules differences, each verified against the local 5etools knowledge base.}}{4}{table.2}\protected@file@percent }
+\newlabel{tab:2024}{{2}{4}{2014 vs.\ 2024 rules differences, each verified against the local 5etools knowledge base}{table.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Active combat: the right panel shows the initiative order with HP bars, the player's unconscious condition (0 HP, death saves pending), and the auditable dice log below.}}{4}{figure.4}\protected@file@percent }
+\newlabel{fig:combat}{{4}{4}{Active combat: the right panel shows the initiative order with HP bars, the player's unconscious condition (0 HP, death saves pending), and the auditable dice log below}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Advancement, Spells, Equipment}{4}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Knowledge Base and Data Pipeline}{4}{section.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces The eight Weapon Masteries (2024), enforced only when the character has unlocked the property.}}{5}{table.3}\protected@file@percent }
+\newlabel{tab:mastery}{{3}{5}{The eight Weapon Masteries (2024), enforced only when the character has unlocked the property}{table.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces XP thresholds (2024 PHB, unchanged from 2014); the engine awards XP by CR at combat end and queues level-up plans when thresholds are crossed.}}{5}{table.4}\protected@file@percent }
+\newlabel{tab:xp}{{4}{5}{XP thresholds (2024 PHB, unchanged from 2014); the engine awards XP by CR at combat end and queues level-up plans when thresholds are crossed}{table.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Packaging and Deployment}{5}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Key Design Decisions}{5}{section.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces The 2024 armor list (13 items) as implemented in the AC computation; armor strength shortfalls reduce speed by 10 ft., and Armor Training is required to cast or avoid STR/DEX disadvantage.}}{6}{table.5}\protected@file@percent }
+\newlabel{tab:armor}{{5}{6}{The 2024 armor list (13 items) as implemented in the AC computation; armor strength shortfalls reduce speed by 10 ft., and Armor Training is required to cast or avoid STR/DEX disadvantage}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Startup health self-check (9 items).}}{6}{table.6}\protected@file@percent }
+\newlabel{tab:health}{{6}{6}{Startup health self-check (9 items)}{table.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Evaluation}{6}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}Method and Evidence Policy}{6}{subsection.7.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2}Automated Verification}{6}{subsection.7.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Test suite (142 tests, all passing).}}{7}{table.7}\protected@file@percent }
+\newlabel{tab:tests}{{7}{7}{Test suite (142 tests, all passing)}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.3}End-to-End Runs}{7}{subsection.7.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Evidence: engine results and narration stay consistent; the model describes, never invents.}}{7}{table.8}\protected@file@percent }
+\newlabel{tab:evidence}{{8}{7}{Evidence: engine results and narration stay consistent; the model describes, never invents}{table.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4}Defects Found and Fixed During Trials}{7}{subsection.7.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Defects from live trials, all closed with regression coverage.}}{7}{table.9}\protected@file@percent }
+\newlabel{tab:defects}{{9}{7}{Defects from live trials, all closed with regression coverage}{table.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.5}Reproducibility}{7}{subsection.7.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Deepening and Innovation over the Original Course Project}{8}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}Team Contributions and Reflection}{8}{section.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.1}Team Contributions}{8}{subsection.9.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10}{\ignorespaces Team division of labor.}}{8}{table.10}\protected@file@percent }
+\newlabel{tab:team}{{10}{8}{Team division of labor}{table.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.2}Reflection}{8}{subsection.9.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10}Conclusion and Future Work}{8}{section.10}\protected@file@percent }
+\gdef \@abspage@last{8}

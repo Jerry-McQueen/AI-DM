@@ -15,6 +15,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **所有指令、审查、核心思考、Codex 汇报与反思，统一写入项目根目录的 `communicate.md`。** 格式规范见该文件开头。
 
+## 工作流程准则
+
+**任何大型功能设计，必须先与用户充分讨论方案，在用户明确下达执行指令之前，不得编写任何代码。** 讨论应涵盖技术选型、架构设计、关键取舍等，确保方向对齐后再动手实现。
+
 ## Project Overview
 
 This is an AI Dungeon Master system for Chinese text-based games. It supports two distinct game modes:

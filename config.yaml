@@ -1,33 +1,41 @@
-# AI Dungeon Master - 项目配置
-
-active_module: "摆正"  # 当前启用的模组目录名（位于 modules/ 下）
-
+active_module: north_ruins
+# 多 Agent 编排（A5）：按名称启用；删除条目即停用该 Agent
+agents:
+  enabled:
+  - action_analysis
+  - rule
+  - combat
+  - npc
+  - world_lore
+  - narrative
+  - status
+  # 规则库 RAG 索引路径（A5 二期，基于 5etools-cn）
+  rules_index: data/rules_index.json
 i18n:
-  default_language: "zh-Hans"
-  supported_languages: ["zh-Hans", "zh-Hant", "en-US"]
+  default_language: en-US
+  supported_languages:
+  - zh-Hans
+  - zh-Hant
+  - en-US
   startup_select: true
   persist_selection: true
-  fallback_language: "zh-Hans"
-
+  fallback_language: zh-Hans
 llm:
-  provider: "deepseek"
-  model: "deepseek-chat"
-  api_key: ""  # 在此填入你的 DeepSeek API Key，或设置环境变量 DEEPSEEK_API_KEY
-  base_url: "https://api.deepseek.com"
-  temperature: 0.8          # 演绎模式：偏高，追求趣味
-  temperature_checkpoint: 0.3  # 校准模式：偏低，追求准确
+  provider: deepseek
+  model: deepseek-chat
+  api_key: ''
+  base_url: https://api.deepseek.com
+  temperature: 0.8
+  temperature_checkpoint: 0.3
   max_tokens: 1024
-
 game:
-  short_term_memory_turns: 10  # 即时记忆保留最近 N 轮对话
-  checkpoint_confidence_threshold: 0.6  # checkpoint 状态判定置信度阈值
-  max_retries: 3  # LLM 输出格式错误时的最大重试次数
-
+  short_term_memory_turns: 10
+  checkpoint_confidence_threshold: 0.6
+  max_retries: 3
 memory:
-  summary_trigger_turns: 8  # 每 N 回合尝试压缩一次摘要
-  summary_min_turns: 4  # 至少累计多少轮未压缩内容才触发压缩
-  summary_context_items: 3  # 注入 prompt 的摘要条目数
-
+  summary_trigger_turns: 8
+  summary_min_turns: 4
+  summary_context_items: 3
 paths:
-  save_dir: "data"
-  memory_dir: "data/memory"
+  save_dir: data
+  memory_dir: data/memory

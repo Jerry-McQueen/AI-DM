@@ -82,3 +82,4 @@ rpg:
   chapter_enter: "[System] Entering chapter: {chapter_name}"
   chapter_missing: "[System] Chapter {chapter_id} is not implemented yet. Staying in current chapter."
   redline: "[Redline] Violating keyword detected: \"{keyword}\". Regenerating."
+  level_up_available: "[Level Up] You reached level {level}! Choose your level-up options."

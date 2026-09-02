@@ -82,6 +82,7 @@ rpg:
   chapter_enter: "[系统] 进入新章节: {chapter_name}"
   chapter_missing: "[系统] 章节 {chapter_id} 尚未编写，继续当前章节。"
   redline: "[红线检查] 检测到违规关键词「{keyword}」，请求重新生成。"
+  level_up_available: "[升级] 你升到了 {level} 级！请选择升级选项（/state 查看状态）。"
 
 test:
   only_zh_hans: "仅简体存在"

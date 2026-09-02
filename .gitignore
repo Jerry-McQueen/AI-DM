@@ -16,8 +16,22 @@ venv/
 Thumbs.db
 
 # Project
-data/save_*.json
-data/memory/*.json
+data/*.db
+game.db
+data/saves/
+data/memory/
+data/rules_index.json
+reference/
+
+# 打包产物（PyInstaller）
+build/
+dist/
+*.spec.bak
 
 # Secrets
+.env
+
+# Node.js
+node_modules/
+frontend/node_modules/
 .env

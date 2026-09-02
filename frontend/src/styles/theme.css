@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #0f0f17;
+  --color-bg-secondary: #1a1a2e;
+  --color-bg-tertiary: #16213e;
+  --color-accent-green: #00ff88;
+  --color-accent-red: #ff4444;
+  --color-accent-amber: #ffaa00;
+  --color-accent-blue: #4488ff;
+  --color-accent-purple: #aa66ff;
+  --color-text-primary: #e0e0e0;
+  --color-text-secondary: #888899;
+  --color-text-muted: #555566;
+  --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --font-sans: "Noto Sans SC", system-ui, sans-serif;
+}
+
+body {
+  @apply bg-bg-primary text-text-primary font-sans;
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-bg-primary;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-text-muted rounded;
+}
+
+.answer-yes {
+  @apply text-accent-green;
+}
+
+.answer-no {
+  @apply text-accent-red;
+}
+
+.answer-block {
+  @apply text-accent-amber;
+}

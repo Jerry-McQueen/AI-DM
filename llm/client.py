@@ -1,6 +1,11 @@
 """
 LLM 调用封装 — 统一接口，方便换模型。
 使用 OpenAI SDK 连接 DeepSeek API（兼容接口）。
+
+API 接入配置优先级：
+  1. config.yaml llm.api_key（可视化界面"API 设置"写入，EXE 旁可编辑副本）
+  2. 环境变量 DEEPSEEK_API_KEY（.env，由 main._load_dotenv 加载）
+修改配置后调用 reset_client() 使新配置立即生效（无需重启）。
 """
 
 import os
@@ -9,30 +14,63 @@ import time
 import yaml
 from openai import OpenAI
 
+from engine.app_paths import app_dir, resource_dir
+from engine.logger import get_logger
+
 
 _client: OpenAI | None = None
+_logger = get_logger("llm.client")
+
+
+def _resolve_config() -> dict:
+    """读取 llm 配置：优先 EXE 旁可编辑副本（界面写入处）。"""
+    candidates = [
+        os.path.join(app_dir(), "config.yaml"),
+        os.path.join(resource_dir(), "config.yaml"),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    return yaml.safe_load(f) or {}
+            except Exception:  # noqa: BLE001
+                continue
+    return {}
+
+
+def llm_settings() -> dict:
+    """当前生效的 llm 配置（不含明文 key）。"""
+    cfg = _resolve_config().get("llm", {})
+    api_key = (cfg.get("api_key") or "").strip() or os.getenv("DEEPSEEK_API_KEY", "")
+    return {
+        "provider": cfg.get("provider") or "deepseek",
+        "model": cfg.get("model") or "deepseek-chat",
+        "base_url": cfg.get("base_url") or "https://api.deepseek.com",
+        "api_key": api_key,
+    }
+
+
+def reset_client() -> None:
+    """使缓存客户端失效——API 设置变更后调用，下次请求用新配置。"""
+    global _client
+    _client = None
+    _logger.info("LLM 客户端缓存已重置，新配置下次调用生效")
 
 
 def _get_client() -> OpenAI:
-    """懒加载 OpenAI 客户端，优先从 .env 读取 key。"""
+    """懒加载 OpenAI 客户端。config.yaml api_key 优先于环境变量。"""
     global _client
     if _client is not None:
         return _client
 
-    api_key = os.getenv("DEEPSEEK_API_KEY", "")
-    base_url = "https://api.deepseek.com"
-
-    if not api_key:
-        config_path = os.path.join(os.path.dirname(__file__), "..", "config.yaml")
-        if os.path.exists(config_path):
-            with open(config_path, "r", encoding="utf-8") as f:
-                cfg = yaml.safe_load(f)
-            api_key = cfg.get("llm", {}).get("api_key", "")
-            base_url = cfg.get("llm", {}).get("base_url", base_url)
+    settings = llm_settings()
+    api_key = settings["api_key"]
+    base_url = settings["base_url"]
 
     if not api_key:
         raise RuntimeError(
-            "未找到 API Key。请在 .env 中设置 DEEPSEEK_API_KEY，"
+            "未找到 API Key。请在可视化界面「API 设置」中填写，"
+            "或在 .env 中设置 DEEPSEEK_API_KEY，"
             "或在 config.yaml 的 llm.api_key 字段中填写。"
         )
 
@@ -65,7 +103,7 @@ def call_llm(
     client = _get_client()
 
     kwargs = dict(
-        model="deepseek-chat",
+        model=llm_settings()["model"],
         messages=messages,
         temperature=temperature,
         max_tokens=max_tokens,
@@ -78,14 +116,16 @@ def call_llm(
         try:
             resp = client.chat.completions.create(**kwargs)
             content = resp.choices[0].message.content
-            if content is None:
+            if not content or not content.strip():
+                # 空串与 None 都视为失败（DeepSeek 偶发返回空内容）
                 raise ValueError("LLM 返回了空内容")
             return content.strip()
         except Exception as e:
             last_error = e
             if attempt < max_retries:
                 wait = 2 ** attempt
-                print(f"[LLM] 第 {attempt} 次调用失败: {e}，{wait}s 后重试...")
+                _logger.warning("LLM 第 %s 次调用失败: %s，%ss 后重试", attempt, e, wait)
                 time.sleep(wait)
 
+    _logger.error("LLM 调用在 %s 次重试后仍然失败: %s", max_retries, last_error)
     raise RuntimeError(f"LLM 调用在 {max_retries} 次重试后仍然失败: {last_error}")

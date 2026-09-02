@@ -12,20 +12,48 @@ VALID_EVENT_TYPES = {
     "relationship",
     "location_move",
     "flag_add",
+    "combat",
     "other",
 }
+
+
+def filter_narrative_hp_events(events: list[dict]) -> list[dict]:
+    """战斗活跃时过滤 LLM 产出的 hp/mp stat_change 事件——引擎数值唯一权威。
+
+    仅移除 hp/mp 的 stat_change（伤害/治疗由引擎直写），其余事件保留。
+    """
+    return [
+        e for e in events
+        if not (e.get("type") == "stat_change" and e.get("target") in ("hp", "mp"))
+    ]
 
 MAX_SINGLE_ITEM_QUANTITY = 10
 MAX_GOLD_PER_EVENT = 50
 MAX_TOTAL_GOLD = 500
 
 
-def process_events(events: list[dict], game_state: dict) -> dict:
+def process_events(
+    events: list[dict],
+    game_state: dict,
+    *,
+    game_db=None,
+    session_id: int | None = None,
+    narrative_context: str = "",
+) -> dict:
     """
     处理事件列表，更新 game_state。返回更新后的 state。
     每个事件格式: {"type": str, "target": str, "value": any}
     内置同轮去重：同一 (type, target) 组合每轮只处理一次。
+
+    可选外挂参数：
+      game_db        — GameDB 实例，传入则将每个事件写入 SQLite
+      session_id     — 当前会话 ID
+      narrative_context — 触发该批事件的叙事文本（前200字，用于日志上下文）
     """
+    use_db = game_db is not None and session_id is not None
+    turn = game_state.get("progress", {}).get("turn_count", 0)
+    ctx = narrative_context[:200] if narrative_context else ""
+
     seen = set()
     for event in events:
         etype = event.get("type", "other")
@@ -39,14 +67,80 @@ def process_events(events: list[dict], game_state: dict) -> dict:
                 continue
             seen.add(dedup_key)
 
+        # 记录 stat_change 前值（用于 DB 日志）
+        before_val: int | None = None
+        if use_db and etype == "stat_change":
+            before_val = _read_stat_value(event.get("target", ""), game_state)
+
+        # 记录 NPC 状态/关系变化前值（用于 DB 日志）
+        npc_before_status: str | None = None
+        npc_before_attitude: str | None = None
+        if use_db and etype == "npc_status":
+            raw_name = event.get("target", "")
+            npc_before_status = game_state.get("relationships", {}).get(raw_name, {}).get("status")
+        if use_db and etype == "relationship":
+            raw_name = event.get("target", "")
+            npc_before_attitude = game_state.get("relationships", {}).get(raw_name, {}).get("attitude_override") or \
+                                  game_state.get("relationships", {}).get(raw_name, {}).get("attitude")
+
         handler = _HANDLERS.get(etype, _handle_other)
         try:
             game_state = handler(event, game_state)
         except Exception as e:
             print(f"[事件处理] 处理事件 {event} 时出错: {e}")
+            continue
+
+        # 写入数据库
+        if use_db:
+            try:
+                target = event.get("target", "")
+                value = event.get("value")
+                if etype == "stat_change":
+                    after_val = _read_stat_value(target, game_state)
+                    delta = int(value) if isinstance(value, (int, float)) else 0
+                    game_db.log_stat_change(session_id, turn, target, delta, before_val, after_val, ctx)
+                elif etype == "item_gain":
+                    qty = int(value) if isinstance(value, (int, float)) else 1
+                    game_db.log_item_event(session_id, turn, "gain", target, qty, ctx)
+                elif etype == "item_lose":
+                    qty = int(value) if isinstance(value, (int, float)) else 1
+                    game_db.log_item_event(session_id, turn, "lose", target, qty, ctx)
+                elif etype == "npc_status":
+                    # 获取变化后的状态
+                    npc_after_status = game_state.get("relationships", {}).get(target, {}).get("status")
+                    game_db.log_npc_stat_change(
+                        session_id, turn, target, "status",
+                        delta=None,
+                        value_before=npc_before_status or "unknown",
+                        value_after=npc_after_status or "unknown",
+                        context=ctx
+                    )
+                elif etype == "relationship":
+                    # 获取变化后的态度
+                    npc_after_attitude = game_state.get("relationships", {}).get(target, {}).get("attitude_override") or \
+                                        game_state.get("relationships", {}).get(target, {}).get("attitude")
+                    game_db.log_npc_relationship_change(
+                        session_id, turn, target, "玩家",
+                        old_attitude=npc_before_attitude or "unknown",
+                        new_attitude=npc_after_attitude or "unknown",
+                        context=ctx
+                    )
+                elif etype in ("location_move", "flag_add", "combat"):
+                    game_db.log_adventure_event(session_id, turn, etype, target, str(value) if value is not None else "", ctx)
+            except Exception as db_err:
+                print(f"[DB] 事件日志写入失败: {db_err}")
 
     game_state["progress"]["turn_count"] += 1
     return game_state
+
+
+def _read_stat_value(target: str, state: dict) -> int | None:
+    """从 game_state 中读取属性当前值，用于前后对比日志。"""
+    if target in ("hp", "mp"):
+        return state["player"].get(target, {}).get("current")
+    if target == "gold":
+        return state["inventory"].get("gold")
+    return state["player"].get("stats", {}).get(target)
 
 
 def _handle_item_gain(event: dict, state: dict) -> dict:
@@ -198,6 +292,12 @@ def _handle_other(event: dict, state: dict) -> dict:
     return state
 
 
+def _handle_combat(event: dict, state: dict) -> dict:
+    """战斗事件：仅记录日志。数值已由 dnd5e 引擎直写 state。"""
+    print(f"[战斗日志] {event.get('target', '战斗')} → {event.get('value')}")
+    return state
+
+
 _HANDLERS = {
     "item_gain": _handle_item_gain,
     "item_lose": _handle_item_lose,
@@ -206,5 +306,6 @@ _HANDLERS = {
     "relationship": _handle_relationship,
     "location_move": _handle_location_move,
     "flag_add": _handle_flag_add,
+    "combat": _handle_combat,
     "other": _handle_other,
 }

@@ -8,21 +8,25 @@ import sys
 import copy
 import yaml
 
+from engine.app_paths import app_dir, data_dir, resource_dir
+
 # 让所有模块都能正确导入
-PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = resource_dir()
 sys.path.insert(0, PROJECT_DIR)
 
 
 # 从 .env 文件加载环境变量（简易实现，不依赖 python-dotenv）
 def _load_dotenv():
-    env_path = os.path.join(PROJECT_DIR, ".env")
-    if os.path.exists(env_path):
-        with open(env_path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    key, _, value = line.partition("=")
-                    os.environ.setdefault(key.strip(), value.strip())
+    # 打包后优先读取 EXE 旁目录的 .env（用户配置）；其次资源目录（开发模式）
+    for base in (app_dir(), PROJECT_DIR):
+        env_path = os.path.join(base, ".env")
+        if os.path.exists(env_path):
+            with open(env_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        key, _, value = line.partition("=")
+                        os.environ.setdefault(key.strip(), value.strip())
 
 
 _load_dotenv()
@@ -44,11 +48,12 @@ from engine.script_loader import (
     load_chapter,
     load_npcs,
 )
-from engine.dm_agent import generate
+from engine.dm_agent import generate, run_agent_pipeline
 from engine.event_processor import process_events, register_known_npcs
 from engine.memory_manager import MemoryManager
 from engine.checkpoint import maybe_trigger_checkpoint
 from engine.turtle_soup_loop import run_lateral_thinking
+from engine.db_manager import GameDB
 from engine.i18n import (
     load_app_locale,
     normalize_lang,
@@ -59,15 +64,24 @@ from engine.i18n import (
 )
 
 
+def config_path() -> str:
+    """配置文件路径：优先 EXE 旁可编辑副本（app_dir），否则打包资源内副本。
+
+    开发模式两者相同；打包后 launcher 首启会把资源内 config 复制到 EXE 旁。
+    """
+    external = os.path.join(app_dir(), "config.yaml")
+    if os.path.isfile(external):
+        return external
+    return os.path.join(resource_dir(), "config.yaml")
+
+
 def load_config() -> dict:
-    config_path = os.path.join(PROJECT_DIR, "config.yaml")
-    with open(config_path, "r", encoding="utf-8") as f:
+    with open(config_path(), "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 def save_config(config: dict) -> None:
-    config_path = os.path.join(PROJECT_DIR, "config.yaml")
-    with open(config_path, "w", encoding="utf-8") as f:
+    with open(config_path(), "w", encoding="utf-8") as f:
         yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
 
 
@@ -266,6 +280,12 @@ def _run_rpg(
     last_loaded_state: dict | None = None
     save_root = os.path.dirname(save_path)
 
+    # 初始化 SQLite 外挂数据库
+    module_id = module_info.get("id", "unknown")
+    db_path = os.path.join(os.path.dirname(save_path), "..", "..", "game.db")
+    game_db = GameDB(db_path=os.path.normpath(db_path))
+    session_id = game_db.get_latest_session(module_id)
+
     if has_save(save_path):
         print(_msg("system.load_found", language), end="")
         choice = input().strip().lower()
@@ -291,9 +311,13 @@ def _run_rpg(
                     is_new_game = True
                     print(_msg("system.new_game", language))
                 else:
+                    from engine.dnd5e.normalize import normalize_game_state
+                    game_state = normalize_game_state(game_state)
                     last_loaded_state = copy.deepcopy(game_state)
                     memory_manager.load()
                     print(_msg("system.load_ok", language))
+                    if session_id is None:
+                        session_id = game_db.create_session(module_id, game_state.get("player", {}).get("name"))
             except GameStateLoadError as err:
                 print(_msg("system.corrupted_save", language, error=str(err)))
                 game_state = new_game(story_data)
@@ -315,6 +339,10 @@ def _run_rpg(
         print(_msg("system.new_game", language))
     game_state.setdefault("progress", {})["ui_language"] = language
 
+    # 保证 DB 会话存在（新游戏时创建，继续游戏时已在 load 分支创建）
+    if session_id is None:
+        session_id = game_db.create_session(module_id, game_state.get("player", {}).get("name"))
+
     # 加载当前章节
     if is_new_game:
         current_chapter = entry_chapter
@@ -327,8 +355,8 @@ def _run_rpg(
     opening = _build_rpg_opening(chapter_info, language)
     print_narrative(opening)
 
-    # 保存初始状态
-    save_game_state(game_state, save_path)
+    # 保存初始状态（同步到 DB）
+    save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
     memory_manager.save()
 
     # 主游戏循环
@@ -337,7 +365,7 @@ def _run_rpg(
             player_input = input(_msg("prompt.action_rpg", language)).strip()
         except (EOFError, KeyboardInterrupt):
             print("\n" + _msg("system.interrupted", language))
-            save_game_state(game_state, save_path)
+            save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
             memory_manager.save()
             break
         except (UnicodeDecodeError, OSError):
@@ -355,15 +383,15 @@ def _run_rpg(
         if player_input.startswith("/"):
             cmd = player_input.lower()
             if cmd == "/quit":
-                save_game_state(game_state, save_path)
+                save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
                 memory_manager.save()
                 print(_msg("system.save_bye", language))
                 break
             elif cmd == "/state":
-                print("\n" + format_state_summary(game_state) + "\n")
+                print("\n" + format_state_summary(game_state, lang=language) + "\n")
                 continue
             elif cmd == "/save":
-                save_game_state(game_state, save_path)
+                save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
                 memory_manager.save()
                 print(_msg("system.save_ok", language))
                 continue
@@ -375,10 +403,11 @@ def _run_rpg(
                     game_state["world"]["current_chapter"] = entry_chapter
                     memory_manager.reset()
                     game_state.setdefault("progress", {})["ui_language"] = language
+                    session_id = game_db.create_session(module_id, game_state.get("player", {}).get("name"))
                     chapter_data = load_chapter(entry_chapter, lang=language)
                     chapter_info = chapter_data.get("chapter", {})
                     opening = _build_rpg_opening(chapter_info, language)
-                    save_game_state(game_state, save_path)
+                    save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
                     memory_manager.save()
                     print(_msg("system.new_game", language))
                     print_narrative(opening)
@@ -404,13 +433,36 @@ def _run_rpg(
         # 调用 DM Agent
         print(_msg("rpg.dm_thinking", language))
 
+        # D&D 5e 确定性结算（CLI 无 ActionAnalysis，用轻量意图推断）
+        combat_hint = ""
+        combat_active = bool(
+            (game_state.get("world", {}).get("combat") or {}).get("active"))
+        try:
+            from engine.dnd5e import intent as intent_engine
+            from engine.dnd5e import resolver as dnd_resolver
+            inferred = intent_engine.infer_intent(player_input, game_state)
+            resolution = dnd_resolver.resolve_turn(
+                game_state, inferred, all_npcs=all_npcs,
+                game_db=game_db, session_id=session_id,
+            )
+            combat_hint = resolution.combat_hint or ""
+            if resolution.level_up:
+                print(_msg("rpg.level_up_available", language,
+                          level=resolution.level_up.get("target_level")))
+        except Exception as exc:  # noqa: BLE001 - 引擎异常降级为纯叙事
+            print(f"[dnd5e] 结算异常（降级为纯叙事）: {exc}")
+
+        summary_memory_text = memory_manager.get_summary_text(summary_context_items)
+        if combat_hint:
+            summary_memory_text = (summary_memory_text + "\n" + combat_hint) if summary_memory_text else combat_hint
+
         narrative, events = generate(
             player_input=player_input,
             game_state=game_state,
             chapter_data=chapter_data,
             all_npcs=all_npcs,
             conversation_history=memory_manager.get_short_term(),
-            summary_memory=memory_manager.get_summary_text(summary_context_items),
+            summary_memory=summary_memory_text,
             temperature=temperature,
             max_retries=max_retries,
             output_language=language,
@@ -426,7 +478,7 @@ def _run_rpg(
                 chapter_data=chapter_data,
                 all_npcs=all_npcs,
                 conversation_history=memory_manager.get_short_term(),
-                summary_memory=memory_manager.get_summary_text(summary_context_items),
+                summary_memory=summary_memory_text,
                 temperature=max(0.3, temperature - 0.3),
                 max_retries=max_retries,
                 output_language=language,
@@ -434,9 +486,20 @@ def _run_rpg(
                 technology_level=technology_level,
             )
 
-        # 处理事件，更新状态
+        # 战斗活跃时过滤 LLM 的 hp/mp 事件——引擎数值唯一权威
+        if events and combat_active:
+            from engine.event_processor import filter_narrative_hp_events
+            events = filter_narrative_hp_events(events)
+
+        # 处理事件，更新状态（同步写入 DB）
         if events:
-            game_state = process_events(events, game_state)
+            game_state = process_events(
+                events,
+                game_state,
+                game_db=game_db,
+                session_id=session_id,
+                narrative_context=narrative,
+            )
             event_summary = ", ".join(
                 f"{e['type']}({e['target']})" for e in events
             )
@@ -458,6 +521,18 @@ def _run_rpg(
         )
         original_narrative = narrative
         if cp_result:
+            # 记录 Checkpoint 事件到 DB
+            try:
+                game_db.log_adventure_event(
+                    session_id,
+                    game_state["progress"]["turn_count"],
+                    "checkpoint",
+                    cp_result["checkpoint_id"],
+                    cp_result["state"],
+                    f"confidence={cp_result['confidence']:.2f}",
+                )
+            except Exception:
+                pass
             print(
                 _msg(
                     "rpg.cp_triggered",
@@ -493,8 +568,8 @@ def _run_rpg(
             if compressed:
                 print(_msg("rpg.memory_compressed", language))
 
-        # 自动保存
-        save_game_state(game_state, save_path)
+        # 自动保存（同步到 DB）
+        save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
         memory_manager.save()
 
 
@@ -526,7 +601,7 @@ def main() -> None:
 
     story_data = load_story(lang=language)
 
-    save_root = os.path.join(PROJECT_DIR, "data", "saves", module_id)
+    save_root = os.path.join(data_dir(), "saves", module_id)
     save_path = os.path.join(save_root, "save_game.json")
     memory_file = os.path.join(save_root, "session_memory.json")
 
@@ -559,3 +634,176 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def run_game_loop(
+    config: dict,
+    manifest: dict,
+    story_data: dict,
+    all_npcs: dict,
+    save_path: str,
+    memory_file: str,
+    player_input: str,
+    game_state: dict,
+    chapter_data: dict,
+    memory_manager: MemoryManager,
+    temperature: float = 0.8,
+    max_retries: int = 3,
+    checkpoint_temperature: float = 0.2,
+    checkpoint_conf_threshold: float = 0.6,
+    summary_context_items: int = 3,
+    character_data: dict = None,
+    game_db=None,
+    session_id: int | None = None,
+    output_language: str = "zh-Hans",
+    agent_trace: list | None = None,
+) -> tuple[str, dict, dict, dict | None, bool, str]:
+    """
+    执行单次 RPG 游戏回合（Streamlit / app.py 使用）。
+    返回: (narrative, game_state, chapter_data, cp_result, should_save, info_str)
+    game_db / session_id 为可选外挂 DB 参数。
+    若不传入，自动从 manifest 派生并惰性初始化。
+    """
+    info_str = ""
+
+    # 惰性初始化 DB：app.py 不传时自动创建
+    if game_db is None:
+        module_id = manifest.get("module", {}).get("id", "unknown")
+        db_path = os.path.normpath(
+            os.path.join(os.path.dirname(save_path), "..", "..", "game.db")
+        )
+        game_db = GameDB(db_path=db_path)
+        session_id = game_db.get_latest_session(module_id)
+        if session_id is None:
+            char_name = (character_data or {}).get("name") or game_state.get("player", {}).get("name")
+            session_id = game_db.create_session(module_id, char_name)
+
+    module_info = manifest.get("module", {})
+    world_setting = story_data.get("story", {}).get("world_setting", "奇幻世界")
+    technology_level = story_data.get("story", {}).get("technology_level", "未知")
+
+    if character_data:
+        game_state["player"] = character_data
+
+    # D&D 5e 字段规范化（幂等）
+    from engine.dnd5e.normalize import normalize_game_state
+    game_state = normalize_game_state(game_state)
+
+    # 调用 DM Agent（完整多 Agent 管线）
+    agent_out = run_agent_pipeline(
+        config=config,
+        player_input=player_input,
+        game_state=game_state,
+        chapter_data=chapter_data,
+        all_npcs=all_npcs,
+        conversation_history=memory_manager.get_short_term(),
+        summary_memory=memory_manager.get_summary_text(summary_context_items),
+        temperature=temperature,
+        max_retries=max_retries,
+        output_language=output_language,
+        world_setting=world_setting,
+        technology_level=technology_level,
+    )
+    narrative, events = agent_out.narrative, agent_out.events
+    if agent_trace is not None:
+        agent_trace.extend(agent_out.trace)
+
+    # 红线检查
+    keywords = chapter_data.get("chapter", {}).get("redline_keywords", [])
+    if any(kw in narrative for kw in keywords):
+        info_str += "[红线检查] 重新生成叙事。\n"
+        agent_out = run_agent_pipeline(
+            config=config,
+            player_input=player_input,
+            game_state=game_state,
+            chapter_data=chapter_data,
+            all_npcs=all_npcs,
+            conversation_history=memory_manager.get_short_term(),
+            summary_memory=memory_manager.get_summary_text(summary_context_items),
+            temperature=max(0.3, temperature - 0.3),
+            max_retries=max_retries,
+            output_language=output_language,
+            world_setting=world_setting,
+            technology_level=technology_level,
+        )
+        narrative, events = agent_out.narrative, agent_out.events
+        if agent_trace is not None:
+            agent_trace.extend(agent_out.trace)
+
+    # 战斗活跃时过滤 LLM 的 hp/mp 事件——引擎数值唯一权威
+    combat_active = bool((game_state.get("world", {}).get("combat") or {}).get("active"))
+    if events and combat_active:
+        from engine.event_processor import filter_narrative_hp_events
+        events = filter_narrative_hp_events(events)
+
+    # 处理事件，更新状态（同步写入 DB）
+    if events:
+        game_state = process_events(
+            events,
+            game_state,
+            game_db=game_db,
+            session_id=session_id,
+            narrative_context=narrative,
+        )
+        event_summary = ", ".join(f"{e['type']}({e['target']})" for e in events)
+        info_str += f"[事件] {event_summary}\n"
+    else:
+        game_state["progress"]["turn_count"] += 1
+
+    # 战斗信息附加入 info_str（前端展示用）
+    if combat_active:
+        from engine.dnd5e.combat import summary as combat_summary
+        info_str += f"[战斗] {combat_summary(game_state)}\n"
+
+    # checkpoint 判定与章节分流
+    pending_history = memory_manager.get_short_term() + [
+        {"player_input": player_input, "dm_response": narrative}
+    ]
+    game_state, cp_result = maybe_trigger_checkpoint(
+        game_state=game_state,
+        chapter_data=chapter_data,
+        recent_history=pending_history,
+        summary_text=memory_manager.get_summary_text(summary_context_items),
+        confidence_threshold=checkpoint_conf_threshold,
+        temperature=checkpoint_temperature,
+    )
+    original_narrative = narrative
+    should_save = False
+    if cp_result:
+        # 记录 Checkpoint 到 DB
+        try:
+            game_db.log_adventure_event(
+                session_id,
+                game_state["progress"]["turn_count"],
+                "checkpoint",
+                cp_result["checkpoint_id"],
+                cp_result["state"],
+                f"confidence={cp_result['confidence']:.2f}",
+            )
+        except Exception:
+            pass
+        cp_info = f"[Checkpoint] {cp_result['checkpoint_id']} -> {cp_result['state']} (confidence={cp_result['confidence']:.2f})"
+        info_str += cp_info + "\n"
+        if cp_result.get("consequence"):
+            narrative = f"{narrative}\n\n【剧情推进】{cp_result['consequence']}"
+        if cp_result.get("next_chapter"):
+            try:
+                chapter_data = load_chapter(cp_result["next_chapter"])
+                info_str += f"[系统] 进入新章节: {chapter_data.get('chapter', {}).get('name', cp_result['next_chapter'])}\n"
+                should_save = True
+                game_state["world"]["current_chapter"] = cp_result["next_chapter"]
+            except FileNotFoundError:
+                info_str += f"[系统] 章节 {cp_result['next_chapter']} 尚未编写，继续当前章节。\n"
+
+    # 更新记忆
+    memory_manager.add_turn(player_input=player_input, dm_response=original_narrative)
+    if memory_manager.should_compress(game_state["progress"]["turn_count"]):
+        compressed = memory_manager.compress_recent(use_llm=True, lang=output_language)
+        if compressed:
+            info_str += "[记忆] 已压缩历史记忆。\n"
+
+    # 自动保存（同步到 DB）
+    save_game_state(game_state, save_path, game_db=game_db, session_id=session_id)
+    memory_manager.save()
+
+    return narrative, game_state, chapter_data, cp_result, should_save, info_str

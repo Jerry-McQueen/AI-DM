@@ -1,0 +1,355 @@
+% !TeX program = xelatex
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\emergencystretch=2em
+\linespread{0.97}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\setlist{nosep, leftmargin=1.6em}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\newcommand{\tabhead}[1]{\textbf{#1}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries AI Dungeon Master: Deterministic Rules, Dynamic Stories}\\[4pt]
+Zetong LU \qquad Shiyang TANG \qquad Zixuan JIANG\\[2pt]
+{\small 2026.8}
+\end{center}
+\vspace{-2pt}
+\hrule
+\vspace{6pt}
+
+\section{Introduction}
+In tabletop role-playing games, the Dungeon Master (DM) is the narrator and arbiter: the DM describes scenes, embodies non-player characters, adjudicates rules, and guides players through an unfolding story. AI Dungeon Master realizes this role through a multi-agent system in which a large language model (LLM) produces immersive narration, while a deterministic Python engine adjudicates every number according to the 2024 edition of the D\&D 5e Player's Handbook (XPHB).
+
+Two failure modes motivated the design. First, a storyteller driven solely by an LLM can invent outcomes: without a mechanical layer, ``combat damage'' is whatever the model writes, and rewards, HP changes, and verdicts drift from any fixed rules. Second, hand-coded story scripts cannot support the open-ended play that makes tabletop games replayable. Our answer is a strict separation of concerns---\emph{the LLM narrates, Python computes}. The LLM never invents damage or verdicts; the engine never writes prose; the two layers meet at a structured \emph{authoritative resolution block} that is injected into the narrative prompt and that the model is forbidden to alter.
+
+This report describes the v2.0 system: the multi-agent pipeline (Section 3), the complete D\&D 5e rules engine covering advancement, combat, secret rolls, spell selection, equipment, and item use (Section 4), the 5etools knowledge-base pipeline (Section 5), key design decisions (Section 6), and an evidence-linked evaluation (Section 7).
+
+\section{System Overview}
+Players interact through a web interface (Figure 1--3): they select a game module, create a character under 2024 rules, and play in a chat-based game view with a live character sheet, equipment panel, combat tracker, and dice log.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.54\textwidth]{figs/module_select.png}
+\caption{Module selection (left: RPG module ``North Ruins''; right: Lateral Thinking module) with the API settings entry in the header.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.54\textwidth]{figs/character_create.png}
+\caption{Character creation: 2024 backgrounds grant ability bonuses and Origin feats; ability scores use roll, 27-point buy (with an allocator UI), or custom entry.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/game_view.png}
+\caption{Game in progress: chat on the left; the right panel shows the character sheet (HP/AC/XP/six abilities), equipment slots, and the auditable dice log.}
+\end{figure}
+
+\section{Core Modules}
+\begin{itemize}
+\item \textbf{Game State Manager} maintains a single source of truth (a \texttt{game\_state} JSON document persisted to \texttt{data/saves/}) for player data, inventory, world state, NPC relationships, and chapter progress, synchronized with SQLite for snapshots and event logs.
+\item \textbf{Event Processor} validates proposed events with deterministic rules and whitelisted event types, enforcing reward and economy caps, NPC-name whitelisting, and per-turn deduplication. In combat, HP/MP events proposed by the LLM are filtered out---engine numbers are the only authority.
+\item \textbf{Multi-Agent Pipeline} processes each turn through seven agents in sequence: \texttt{action\_analysis} (intent parsing) $\rightarrow$ \texttt{rule} (zero-LLM veto of illegal actions, e.g.\ using a non-owned item) $\rightarrow$ \texttt{combat} (zero-LLM D\&D 5e settlement) $\rightarrow$ \texttt{npc} (attitude and dialogue) $\rightarrow$ \texttt{world\_lore} (RAG over the rules base) $\rightarrow$ \texttt{narrative} (narration + events) $\rightarrow$ \texttt{status} (event-shape validation). Deterministic agents can short-circuit the pipeline before any narration is generated.
+\item \textbf{Memory Manager} keeps three tiers: short-term memory (recent turns injected into prompts), compressed summaries (older turns), and a retrievable archive (full history), supporting long-horizon coherence under token budgets.
+\item \textbf{Checkpoint and Alignment Module} evaluates chapter conditions over visible state (location, story flags, actions) with a low-temperature calibration pass, then transitions chapters.
+\item \textbf{Additional modules} -- Lateral Thinking (Turtle Soup) mode with gates and hints; a health self-check (9 items); and a single-file launcher (Section 7).
+\end{itemize}
+
+\emph{Full interaction cycle.} Player input $\rightarrow$ intent parsing $\rightarrow$ rule veto $\rightarrow$ (in RPG mode) deterministic combat/item settlement writing state directly $\rightarrow$ narrative generation with the authoritative resolution block $\rightarrow$ event processing $\rightarrow$ checkpoint evaluation $\rightarrow$ memory compression $\rightarrow$ JSON + SQLite persistence. AI-generated proposals can never unilaterally modify official data. The per-turn pipeline is summarized below:
+
+\begin{quote}\small
+\texttt{player\_input}\\
+\texttt{ $\rightarrow$ action\_analysis (LLM intent) $\rightarrow$ rule (zero-LLM veto)}\\
+\texttt{ $\rightarrow$ combat (D\&D 5e settlement: rolls, HP, XP; writes state directly)}\\
+\texttt{ $\rightarrow$ npc (attitude/dialogue) $\rightarrow$ world\_lore (rules-base RAG)}\\
+\texttt{ $\rightarrow$ narrative (LLM, must honor the authoritative resolution block)}\\
+\texttt{ $\rightarrow$ status (event validation) $\rightarrow$ event processor $\rightarrow$ checkpoint}\\
+\texttt{ $\rightarrow$ memory compression $\rightarrow$ save (JSON + SQLite)}
+\end{quote}
+
+\emph{Two game modes.} The engine is decoupled from content: modules declare \texttt{game\_mode} in a YAML manifest. RPG modules (e.g., \emph{North Ruins}, a goblin-infested ruin with an NPC-attitude and quest system) activate the D\&D 5e engine; Lateral Thinking modules (e.g., \emph{Bai Zheng}) run the 20-questions ``Turtle Soup'' loop with per-chapter gates, hint budgets, and an answer-rules judge. The D\&D engine short-circuits cleanly for non-RPG modes (game mode, missing D\&D character, and absent combat are each checked), so both modes share one runtime without interference.
+
+\emph{Interaction protocols.} The backend exposes REST endpoints for session management (\texttt{/api/modules}, \texttt{/api/game/*}, \texttt{/api/characters}, \texttt{/api/settings}, \texttt{/api/game/roll\_log} for the DM view) and a WebSocket channel for the turn loop. Message types are summarized in Table~\ref{tab:ws}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{9.3cm}}
+\toprule
+\tabhead{Direction} & \tabhead{Type} & \tabhead{Purpose} \\
+\midrule
+client $\rightarrow$ server & player\_input & free-text turn; returns narration plus engine settlement \\
+client $\rightarrow$ server & item\_action & equip/unequip/use an item; engine settles, returns \texttt{state\_update} \\
+client $\rightarrow$ server & level\_up & submit wizard choices; engine applies them \\
+server $\rightarrow$ client & game\_response & narration, events, sanitized state, this turn's dice log \\
+server $\rightarrow$ client & secret\_roll & redacted secret-roll placeholder (no result shown) \\
+server $\rightarrow$ client & level\_up\_available & pending plan with pre-computed candidates \\
+server $\rightarrow$ client & state\_update / error & full-state refresh after actions, or an error \\
+\bottomrule
+\end{tabular}
+\caption{WebSocket protocol. The dice log in \texttt{game\_response} is redacted for secret rolls; the full log is served only by the DM-view REST endpoint.}
+\label{tab:ws}
+\end{table}
+
+\section{The D\&D 5e (2024) Rules Engine}
+The engine (\texttt{engine/dnd5e/}, ten modules, pure deterministic functions) implements the six core tabletop subsystems. The 2024 XPHB is the single rules authority; Table~\ref{tab:2024} lists the 2014-to-2024 differences that are enforced.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{8.8cm}}
+\toprule
+\tabhead{System} & \tabhead{2014} & \tabhead{2024 (implemented)} \\
+\midrule
+Surprise & skip first turn & disadvantage on initiative \\
+Ability scores & racial bonuses & background +2/+1 or +1/+1/+1; species grant none \\
+Backgrounds & skills/equipment & also grant an Origin feat \\
+Paladin/Ranger & casting at level 2 & spell slots at level 1 (artificer progression) \\
+Level 19 & ASI & Epic Boon \\
+Potions & an action & a bonus action (healing potion 2d4+2) \\
+Exhaustion & static 6-tier effects & stacking levels: $-2\times$level to d20 tests, $-5$\,ft$\times$level speed, death at 6 \\
+Weapons & --- & 8 Weapon Masteries (Cleave/Graze/Nick/Push/Sap/Slow/Topple/Vex) \\
+Armor & proficiency & Armor Training \\
+\bottomrule
+\end{tabular}
+\caption{2014 vs.\ 2024 rules differences, each verified against the local 5etools knowledge base.}
+\label{tab:2024}
+\end{table}
+
+\subsection{Dice, Combat, and Secret Rolls}
+Every roll is produced by a seedable, auditable dice engine: expression parsing (``2d6+3''), advantage/disadvantage, critical doubling, and a persistent roll log recording label, faces, modifier, result, and trigger reason. The combat engine handles initiative (with 2024 surprise disadvantage), attack resolution (1d20 + proficiency + ability vs.\ AC; natural 20 doubles damage dice; natural 1 always misses), two-weapon fighting, heavy-weapon ability gates, all eight Weapon Masteries (Table~\ref{tab:mastery}), death saves, exhaustion, and monster AI that picks the highest-expected-damage action from 2025 Monster Manual cards (503 entries, attack tags parsed at build time). Rolls carry a visibility class: player attacks and NPC attacks are public; NPC saves, stealth, and contested checks are \emph{secret}---players see only a redacted placeholder, while a DM-view endpoint exposes the full log. Figure~\ref{fig:combat} shows a live combat in the web client.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/combat_view.png}
+\caption{Active combat: the right panel shows the initiative order with HP bars, the player's unconscious condition (0 HP, death saves pending), and the auditable dice log below.}
+\label{fig:combat}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{12.6cm}}
+\toprule
+\tabhead{Mastery} & \tabhead{Effect (2024 PHB; implemented in the engine)} \\
+\midrule
+Cleave (横扫) & on a hit, one extra melee attack against a second creature within 5 ft.\ (no ability modifier) \\
+Graze (擦掠) & a miss still deals ability-modifier damage \\
+Nick (迅击) & the Light-weapon extra attack joins the Attack action instead of the bonus action \\
+Push (推离) & push the target up to 10 ft.\ on a hit \\
+Sap (削弱) & the target has disadvantage on its next attack \\
+Slow (缓速) & the target's speed drops by 10 ft.\ until your next turn \\
+Topple (失衡) & the target makes a STR save (DC 8 + proficiency + STR) or falls prone \\
+Vex (侵扰) & your next attack against the target has advantage \\
+\bottomrule
+\end{tabular}
+\caption{The eight Weapon Masteries (2024), enforced only when the character has unlocked the property.}
+\label{tab:mastery}
+\end{table}
+
+\subsection{Advancement, Spells, Equipment}
+The leveling engine implements the XP table (Table~\ref{tab:xp}; one feat per 30,000 XP beyond 20), the five level-up steps (fixed hit points 7/6/5/4 by class plus CON, class features, spell slots, ASI at 4/8/12/16, Epic Boon at 19), and the three spell-slot tables (full / half / pact casters, locked per level by tests). Choices that need player input are pre-computed by the engine into a \texttt{level\_up\_pending} queue; the frontend wizard only renders candidates (class spell list $\cap$ castable circles), so the client holds zero rules knowledge. The equipment engine enforces the 2024 armor formulas (Table~\ref{tab:armor}), Armor Training, dual-wielding rules, the attunement cap of 3, and carrying capacity; potions heal as bonus actions. Character creation follows 2024 rules end to end: background ability bonuses and Origin feats, true 27-point buy, and level-1 spell slots for Paladins and Rangers.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrlr}
+\toprule
+\tabhead{Level} & \tabhead{XP} & \tabhead{Level} & \tabhead{XP} \\
+\midrule
+1 & 0 & 11 & 85,000 \\
+2 & 300 & 12 & 100,000 \\
+3 & 900 & 13 & 120,000 \\
+4 & 2,700 & 14 & 140,000 \\
+5 & 6,500 & 15 & 165,000 \\
+6 & 14,000 & 16 & 195,000 \\
+7 & 23,000 & 17 & 225,000 \\
+8 & 34,000 & 18 & 265,000 \\
+9 & 48,000 & 19 & 305,000 \\
+10 & 64,000 & 20 & 355,000 \\
+\bottomrule
+\end{tabular}
+\caption{XP thresholds (2024 PHB, unchanged from 2014); the engine awards XP by CR at combat end and queues level-up plans when thresholds are crossed.}
+\label{tab:xp}
+\end{table}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lllll}
+\toprule
+\tabhead{Armor} & \tabhead{Class} & \tabhead{AC} & \tabhead{Stealth} & \tabhead{Strength req.} \\
+\midrule
+Padded & light & 11 + DEX & disadvantage & --- \\
+Leather & light & 11 + DEX & --- & --- \\
+Studded Leather & light & 12 + DEX & --- & --- \\
+Hide & medium & 12 + DEX (max 2) & --- & --- \\
+Chain Shirt & medium & 13 + DEX (max 2) & --- & --- \\
+Scale Mail & medium & 14 + DEX (max 2) & disadvantage & --- \\
+Breastplate & medium & 14 + DEX (max 2) & --- & --- \\
+Half Plate & medium & 15 + DEX (max 2) & disadvantage & --- \\
+Ring Mail & heavy & 14 & disadvantage & --- \\
+Chain Mail & heavy & 16 & disadvantage & 13 \\
+Splint & heavy & 17 & disadvantage & 15 \\
+Plate & heavy & 18 & disadvantage & 15 \\
+Shield & --- & +2 & --- & --- \\
+\bottomrule
+\end{tabular}
+\caption{The 2024 armor list (13 items) as implemented in the AC computation; armor strength shortfalls reduce speed by 10 ft., and Armor Training is required to cast or avoid STR/DEX disadvantage.}
+\label{tab:armor}
+\end{table}
+
+\section{Knowledge Base and Data Pipeline}
+The local 5etools-cn knowledge base (Chinese translation) is the sole rules source. Its index file \texttt{data/rules\_index.json} holds 8,761 records (4,539 monsters / 2,428 items / 936 spells / 276 feats / 161 backgrounds / 160 races / 30 conditions / 30 classes) over a CJK-bigram inverted index for lightweight RAG. A build script extracts 2024-edition structured data into \texttt{data/5e/}: 13 class tables (slot tables, per-level features, ASI/Epic Boon), 16 backgrounds, 10 species, 77 feats, 391 spells, 503 monster cards, 13 armor items with 8 masteries, and rule constants. Three knowledge-base gaps were closed explicitly: (i) spells carry no class membership, so a curated class-spell table (validated to 391/391 coverage by tests) is merged with auto-extracted \{@spell\} references; (ii) monster attacks appear as inline \{@hit 4\}\{@damage 1d4+2\} tags, parsed by regex with a CR-based fallback; (iii) 2025 monsters carry no XP, so the classic CR$\rightarrow$XP table is test-locked, with 2024 DMG budgets stored for encounter design. Idempotent normalization migrates legacy saves (3-ability stats, old equipment shape) with zero impact on non-D\&D modules.
+
+\subsection{Packaging and Deployment}
+The system ships as a single-file Windows executable (\texttt{AI\_DM.exe}, 75\,MB, PyInstaller): it bundles the rules data, game modules, localization, and the frontend build, serves the UI at \texttt{127.0.0.1:8000}, and opens the browser on launch. On first run it materializes an editable \texttt{config.yaml} and the runtime data directory next to the executable; saves and the SQLite database live beside the binary, so the whole game folder is portable. A 9-item health self-check runs at startup (Table~\ref{tab:health}); API connection settings (provider, base URL, model, key) are editable in the UI (module-select header or game toolbar) and take effect without restarting, with the key shown only masked.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{10.6cm}}
+\toprule
+\tabhead{Check} & \tabhead{What it verifies} \\
+\midrule
+Python version & interpreter $\geq$ 3.10 (packaged runtime) \\
+DeepSeek API Key & key present in the editable config or \texttt{.env} beside the executable \\
+Config structure & active module, i18n defaults, LLM model, agents enabled \\
+Module manifests & every module has manifest/story/chapters with a valid \texttt{game\_mode} \\
+Active module & the configured module resolves to a real directory \\
+Rules library \& RAG index & 5etools data presence (optional at runtime) and the 8,761-record index \\
+D\&D5e data & \texttt{data/5e} scale: $\geq$12 classes, 391 spells, $\geq$500 monsters, 16 backgrounds, 10 species \\
+Frontend artifacts & the bundled web build \\
+\bottomrule
+\end{tabular}
+\caption{Startup health self-check (9 items).}
+\label{tab:health}
+\end{table}
+
+\section{Key Design Decisions}
+\textbf{Engine-number authority.} Combat numbers are written directly to the game state; LLM-proposed HP/MP events are filtered during combat; and the settlement block injected into the prompt is declared authoritative. Two independent safeguards---prompt contract and event filtering---guarantee the invariant.
+
+\textbf{Turn idempotency and RNG continuity.} Redline-triggered narration regeneration re-runs the pipeline; the engine stamps resolved turns and reuses the same settlement, preventing double rolls or double item consumption. The combat RNG state is persisted with the save, so sequences continue across turns instead of replaying.
+
+\textbf{Secret-roll classification.} Deterministic rules decide visibility (player-initiated $=$ public; NPC saves/stealth/contests $=$ secret), with a redacted player view and a full DM view---a ``player-view toggle'' replaces an identity system in the single-user setup.
+
+\section{Evaluation}
+\subsection{Method and Evidence Policy}
+Analysis is evidence-linked: every claim maps to either an automated test, a run-log coordinate, or a reproduced UI screenshot. Claims below cite the test modules under \texttt{tests/} (files \texttt{test\_dnd5e\_*.py}, 142 tests in total) and end-to-end transcripts collected against the live system with the real LLM (save \texttt{data/saves/north\_ruins}, combat transcripts preserved in the roll log).
+
+\subsection{Automated Verification}
+The suite locks the rules engine deterministically (Table~\ref{tab:tests}): same-seed dice reproduction; critical doubling and natural-1 auto-miss; death-save boundaries; surprise initiative disadvantage (asserted on the recorded roll); exhaustion level 6 death; the three spell-slot tables; XP-table boundaries; 2024 armor AC formulas; the attunement cap; secret-roll redaction; and normalize idempotency. Data-integrity tests lock the scale of \texttt{data/5e/} and 391/391 spell-list coverage.
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{10.4cm}}
+\toprule
+\tabhead{Test module} & \tabhead{Locked properties} \\
+\midrule
+test\_dnd5e\_dice / combat & seed reproduction, adv/dis, crit $\times$2 dice, nat 1, death saves, surprise disadvantage, RNG continuity regression \\
+test\_dnd5e\_leveling & XP boundaries, fixed HP, slot tables, ASI levels, Epic Boon at 19 \\
+test\_dnd5e\_equipment / spells / normalize & armor AC, Armor Training, dual wield, attunement $\leq$3, potion 2d4+2, save DC, legacy migration \\
+test\_dnd5e\_integration & resolver, intent inference, pipeline injection, HP-event filtering \\
+15 regression modules & agents / orchestrator / checkpoint / DB / saves / i18n \\
+\bottomrule
+\end{tabular}
+\caption{Test suite (142 tests, all passing).}
+\label{tab:tests}
+\end{table}
+
+\subsection{End-to-End Runs}
+A live run (real LLM, real dice) exercised the full loop. Representative roll-log excerpts (DM view) and the corresponding narration:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{7.6cm}}
+\toprule
+\tabhead{Roll log (engine, authoritative)} & \tabhead{LLM narration (translated excerpt)} \\
+\midrule
+Attack vs.\ Goblin Warrior: d20 $=$ 23 vs.\ AC 15 $\rightarrow$ hit; damage 13 (2d6+3) $\rightarrow$ 0/10 HP & ``\ldots the greatsword strikes true, slamming into its shoulder; the goblin lets out a shriek and falls, twitching, to the ground.'' \\
+Attack vs.\ Goblin Boss: 16+5 $=$ 21, damage 11; boss counter: 20 vs.\ AC 16, damage 5 (player 4/9) & ``\ldots the blade bites into its flank \ldots it stabs back, and your chain mail rings with the blow.'' \\
+Potion of Healing: 2d4+2 $=$ 7 & ``You drink the potion; warmth spreads through your wounds.'' \\
+\bottomrule
+\end{tabular}
+\caption{Evidence: engine results and narration stay consistent; the model describes, never invents.}
+\label{tab:evidence}
+\end{table}
+
+\subsection{Defects Found and Fixed During Trials}
+Live testing surfaced four defects, each fixed with a regression test (Table~\ref{tab:defects}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{9.2cm}}
+\toprule
+\tabhead{Defect} & \tabhead{Fix and regression} \\
+\midrule
+Combat RNG replayed the same dice every turn & persist the RNG state with the save (sequence continues across turns) \\
+Player-stat key mismatch (``strength'' vs.\ ``str'') caused false heavy-weapon disadvantage & unify combat stats to short keys with legacy backfill \\
+Dice log queried the wrong turn (off-by-one) & query \texttt{turn\_count} $-$ 1 after event processing \\
+LLM intermittently returned empty content (parse retries exhausted, blank narration) & treat empty strings as failures in the client (backoff retry) plus a narrative fallback \\
+\bottomrule
+\end{tabular}
+\caption{Defects from live trials, all closed with regression coverage.}
+\label{tab:defects}
+\end{table}
+
+\subsection{Reproducibility}
+The engine is fully deterministic given its inputs: every random stream is seeded and either injected by tests or persisted in the save (the combat RNG state travels with the game state, so a session can be replayed exactly). Test coordinates are stable---the suite runs with \texttt{python -m pytest tests/} (142 tests, no network or LLM dependency in engine tests; LLM paths are mocked at \texttt{engine.dm\_agent.call\_llm}). Rules data is reproducible from the bundled knowledge base by \texttt{python scripts/build\_5e\_data.py}, and the build prints coverage reports (e.g., spell-list membership 391/391).A representative verbatim excerpt from the persisted roll log is shown in Table~\ref{tab:evidence} (see also the reproduced excerpt in Section 7.3).
+
+\section{Deepening and Innovation over the Original Course Project}
+The original course project (v1) was a pure-narration AI DM: combat damage was whatever the LLM wrote (the prompt merely said ``use small damage values''), the character sheet held three simplified abilities, and no dice, advancement, or equipment systems existed. v2 deepens the project along four axes.
+
+\begin{itemize}
+\item \textbf{From prompt constraints to deterministic adjudication.} v1 relied on instructions the model could violate at will; v2 replaces them with a deterministic rules engine that writes numbers directly to the game state and filters LLM-proposed HP events during combat. The model may only describe engine results, via the ``authoritative resolution block'' injected into the prompt.
+\item \textbf{From three abilities to the complete 2024 rules.} v1's simplified sheet becomes the full XPHB character model---six abilities, XP advancement with all five level-up steps, the three spell-slot tables, 2024 armor formulas, Armor Training, eight Weapon Masteries, the attunement cap, and every 2014-to-2024 difference in Table~\ref{tab:2024}. The six subsystems (advancement, combat, secret rolls, spell selection, equipment, item use) are mechanically complete.
+\item \textbf{From hand-written scripts to a knowledge-base pipeline.} v2 adds a verified pipeline over the local 5etools-cn base: an 8,761-record RAG index, build-time extraction into \texttt{data/5e/} (391 spells, 503 monster cards, 13 class tables), a curated class-spell table locked to 391/391 coverage, and regex parsing of monster attack tags with a CR-based fallback.
+\item \textbf{From a demo script to an auditable, shippable product.} Every roll is logged with public/secret visibility, combat RNG state is persisted for replay, 142 tests lock the rules, and the system ships as a 75\,MB single-file executable with a 9-item health check and in-UI API configuration.
+\end{itemize}
+
+\section{Team Contributions and Reflection}
+\subsection{Team Contributions}
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{12.0cm}}
+\toprule
+\tabhead{Member} & \tabhead{Contributions} \\
+\midrule
+Zetong LU & Conducted testing and reviewed test results; created the simplified presentation version based on the project ideas of Jiang and Tang. \\
+Shiyang TANG & Completed the backend design. \\
+Zixuan JIANG & Completed all remaining work, including project improvements and the construction of the backend and frontend. \\
+\bottomrule
+\end{tabular}
+\caption{Team division of labor.}
+\label{tab:team}
+\end{table}
+
+\subsection{Reflection}
+\begin{itemize}
+\item \textbf{The LLM/engine boundary was the hardest decision, and the right one}: separating narration from adjudication eliminated the two motivating failure modes---invented outcomes and reward drift. The general lesson: the model proposes, deterministic code disposes.
+\item \textbf{Data gaps in a ``complete'' knowledge base are the norm}: the 5etools base lacks spell-class membership and structured attacks, requiring explicit curation; coverage reports and test-locked tables turned the gaps into auditable decisions.
+\item \textbf{Live testing beats unit testing for integration bugs}: four defects---RNG replay, stat-key mismatch, dice-log offset, empty LLM responses---surfaced only in end-to-end runs and were each fixed with a regression test; packaging traps (Qt conflicts, GBK encoding) likewise appeared only in real builds.
+\end{itemize}
+
+\section{Conclusion and Future Work}
+AI-DM v2.0 turns the AI Dungeon Master from a prompt-only narrator into a hybrid system: a multi-agent pipeline, a deterministic D\&D 5e (2024) engine for all game numbers, and a verified knowledge-base pipeline. The invariant holds end to end: 142 tests lock the rules, and live transcripts match engine results.
+
+Future work: short rests, concentration, multi-user play, and richer presentation (maps, dice animation).
+
+\end{document}

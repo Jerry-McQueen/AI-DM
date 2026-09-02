@@ -1,0 +1,963 @@
+[
+ {
+  "name": "侍僧",
+  "eng_name": "Acolyte",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "int",
+     "wis",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "int",
+     "wis",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "insight",
+   "religion"
+  ],
+  "tools": [
+   "calligrapher's supplies"
+  ],
+  "origin_feat": "魔法学徒；牧师",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "书籍|xphb",
+      "displayName": "祈祷书"
+     },
+     {
+      "item": "书法工具|xphb"
+     },
+     {
+      "item": "圣徽|xphb"
+     },
+     {
+      "item": "羊皮纸|xphb",
+      "quantity": 10
+     },
+     {
+      "item": "法袍|xphb"
+     },
+     {
+      "value": 800
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "农民",
+  "eng_name": "Farmer",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "con",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "con",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "animal handling",
+   "nature"
+  ],
+  "tools": [
+   "carpenter's tools"
+  ],
+  "origin_feat": "健壮",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "镰刀|xphb"
+     },
+     {
+      "item": "木匠工具|xphb"
+     },
+     {
+      "item": "医疗包|xphb"
+     },
+     {
+      "item": "铁壶|xphb"
+     },
+     {
+      "item": "铲子|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 3000
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "向导",
+  "eng_name": "Guide",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "dex",
+     "con",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "dex",
+     "con",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "stealth",
+   "survival"
+  ],
+  "tools": [
+   "cartographer's tools"
+  ],
+  "origin_feat": "魔法学徒；德鲁伊",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "短弓|xphb"
+     },
+     {
+      "item": "箭矢 (20)|xphb"
+     },
+     {
+      "item": "制图工具|xphb"
+     },
+     {
+      "item": "铺盖|xphb"
+     },
+     {
+      "item": "箭袋|xphb"
+     },
+     {
+      "item": "帐篷|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 300
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "商人",
+  "eng_name": "Merchant",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "con",
+     "int",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "con",
+     "int",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "animal handling",
+   "persuasion"
+  ],
+  "tools": [
+   "navigator's tools"
+  ],
+  "origin_feat": "幸运",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "领航工具|xphb"
+     },
+     {
+      "item": "小包|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 2200
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "士兵",
+  "eng_name": "Soldier",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "dex",
+     "con"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "dex",
+     "con"
+    ]
+   }
+  ],
+  "skills": [
+   "athletics",
+   "intimidation"
+  ],
+  "tools": [
+   "anyGamingSet"
+  ],
+  "origin_feat": "凶蛮打手",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "矛|xphb"
+     },
+     {
+      "item": "短弓|xphb"
+     },
+     {
+      "item": "箭矢 (20)|xphb"
+     },
+     {
+      "equipmentType": "setGaming"
+     },
+     {
+      "item": "医疗包|xphb"
+     },
+     {
+      "item": "箭袋|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1400
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "工匠",
+  "eng_name": "Artisan",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "dex",
+     "int"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "dex",
+     "int"
+    ]
+   }
+  ],
+  "skills": [
+   "investigation",
+   "persuasion"
+  ],
+  "tools": [
+   "anyArtisansTool"
+  ],
+  "origin_feat": "工匠",
+  "equipment": [
+   {
+    "A": [
+     {
+      "equipmentType": "toolArtisan"
+     },
+     {
+      "item": "小包|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 3200
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "抄写员",
+  "eng_name": "Scribe",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "dex",
+     "int",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "dex",
+     "int",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "investigation",
+   "perception"
+  ],
+  "tools": [
+   "calligrapher's supplies"
+  ],
+  "origin_feat": "熟习",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "书法工具|xphb"
+     },
+     {
+      "item": "高档服装|xphb"
+     },
+     {
+      "item": "油灯|xphb"
+     },
+     {
+      "item": "燃油|xphb"
+     },
+     {
+      "item": "羊皮纸|xphb"
+     },
+     {
+      "value": 2300
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "智者",
+  "eng_name": "Sage",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "con",
+     "int",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "con",
+     "int",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "arcana",
+   "history"
+  ],
+  "tools": [
+   "calligrapher's supplies"
+  ],
+  "origin_feat": "魔法学徒；法师",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "长棍|xphb"
+     },
+     {
+      "item": "书法工具|xphb"
+     },
+     {
+      "item": "书籍|xphb"
+     },
+     {
+      "item": "羊皮纸|xphb",
+      "quantity": 8
+     },
+     {
+      "item": "法袍|xphb"
+     },
+     {
+      "value": 800
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "水手",
+  "eng_name": "Sailor",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "dex",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "dex",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "acrobatics",
+   "perception"
+  ],
+  "tools": [
+   "navigator's tools"
+  ],
+  "origin_feat": "酒馆斗殴者",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "匕首|xphb"
+     },
+     {
+      "item": "领航工具|xphb"
+     },
+     {
+      "item": "绳索|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 2000
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "流浪者",
+  "eng_name": "Wayfarer",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "dex",
+     "wis",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "dex",
+     "wis",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "insight",
+   "stealth"
+  ],
+  "tools": [
+   "thieves' tools"
+  ],
+  "origin_feat": "幸运",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "匕首|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "盗贼工具|xphb"
+     },
+     {
+      "equipmentType": "setGaming"
+     },
+     {
+      "item": "铺盖|xphb"
+     },
+     {
+      "item": "小包|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1600
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "罪犯",
+  "eng_name": "Criminal",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "dex",
+     "con",
+     "int"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "dex",
+     "con",
+     "int"
+    ]
+   }
+  ],
+  "skills": [
+   "sleight of hand",
+   "stealth"
+  ],
+  "tools": [
+   "thieves' tools"
+  ],
+  "origin_feat": "警觉",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "匕首|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "盗贼工具|xphb"
+     },
+     {
+      "item": "撬棍|xphb"
+     },
+     {
+      "item": "小包|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1600
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "艺人",
+  "eng_name": "Entertainer",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "dex",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "dex",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "acrobatics",
+   "performance"
+  ],
+  "tools": [
+   "anyMusicalInstrument"
+  ],
+  "origin_feat": "音乐家",
+  "equipment": [
+   {
+    "A": [
+     {
+      "equipmentType": "instrumentMusical"
+     },
+     {
+      "item": "戏服|xphb",
+      "quantity": 2
+     },
+     {
+      "item": "镜子|xphb"
+     },
+     {
+      "item": "香水|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1100
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "警卫",
+  "eng_name": "Guard",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "int",
+     "wis"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "int",
+     "wis"
+    ]
+   }
+  ],
+  "skills": [
+   "athletics",
+   "perception"
+  ],
+  "tools": [
+   "anyGamingSet"
+  ],
+  "origin_feat": "警觉",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "矛|xphb"
+     },
+     {
+      "item": "轻弩|xphb"
+     },
+     {
+      "item": "弩矢（20支）|xphb"
+     },
+     {
+      "equipmentType": "setGaming"
+     },
+     {
+      "item": "附盖提灯|xphb"
+     },
+     {
+      "item": "镣铐|xphb"
+     },
+     {
+      "item": "箭袋|xphb"
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1200
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "贵族",
+  "eng_name": "Noble",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "str",
+     "int",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "str",
+     "int",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "history",
+   "persuasion"
+  ],
+  "tools": [
+   "anyGamingSet"
+  ],
+  "origin_feat": "熟习",
+  "equipment": [
+   {
+    "A": [
+     {
+      "equipmentType": "setGaming"
+     },
+     {
+      "item": "高档服装|xphb"
+     },
+     {
+      "item": "香水|xphb"
+     },
+     {
+      "value": 2900
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "隐士",
+  "eng_name": "Hermit",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "con",
+     "wis",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "con",
+     "wis",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "medicine",
+   "religion"
+  ],
+  "tools": [
+   "herbalism kit"
+  ],
+  "origin_feat": "医疗师",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "长棍|xphb"
+     },
+     {
+      "item": "草药工具|xphb"
+     },
+     {
+      "item": "铺盖|xphb"
+     },
+     {
+      "item": "书籍|xphb"
+     },
+     {
+      "item": "油灯|xphb"
+     },
+     {
+      "item": "燃油|xphb",
+      "quantity": 3
+     },
+     {
+      "item": "旅行服装|xphb"
+     },
+     {
+      "value": 1600
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "骗子",
+  "eng_name": "Charlatan",
+  "ability_options": [
+   {
+    "kind": "2_1",
+    "from": [
+     "dex",
+     "con",
+     "cha"
+    ]
+   },
+   {
+    "kind": "1_1_1",
+    "from": [
+     "dex",
+     "con",
+     "cha"
+    ]
+   }
+  ],
+  "skills": [
+   "deception",
+   "sleight of hand"
+  ],
+  "tools": [
+   "forgery kit"
+  ],
+  "origin_feat": "熟习",
+  "equipment": [
+   {
+    "A": [
+     {
+      "item": "文书伪造工具|xphb"
+     },
+     {
+      "item": "戏服|xphb"
+     },
+     {
+      "item": "高档服装|xphb"
+     },
+     {
+      "value": 1500
+     }
+    ],
+    "B": [
+     {
+      "value": 5000
+     }
+    ]
+   }
+  ]
+ }
+]
